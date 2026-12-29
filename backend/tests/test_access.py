@@ -164,6 +164,39 @@ def test_worker_role_is_least_privilege(worker_db, statement):
         worker_db.execute(statement)
 
 
+def test_each_role_can_call_only_its_own_functions(owner):
+    def callable_by(role):
+        return {r["proname"] for r in owner.execute(
+            "SELECT proname FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND has_function_privilege(%s, oid, 'EXECUTE')", (role,))}
+    assert callable_by("public") == set()
+    assert callable_by("edxso_api") == {"current_user_id", "register_user", "login_lookup", "create_session", "session_user_info",
+                                        "delete_session", "submit_job", "admin_stats", "admin_grant"}
+    assert callable_by("edxso_worker") == {"claim_job", "heartbeat_job", "complete_job", "fail_job", "reap_jobs", "take_due_jobs", "ops_stats"}
+
+
+def test_security_definer_functions_cannot_be_hijacked(owner):
+    functions = owner.execute("""SELECT pg_get_userbyid(proowner) AS owner, proconfig, prosrc FROM pg_proc
+        WHERE pronamespace = 'app'::regnamespace AND prosecdef""").fetchall()
+    assert functions
+    for f in functions:
+        assert f["owner"] == "app_owner" and f["proconfig"] == ["search_path=app, pg_temp"]
+        assert "execute" not in f["prosrc"].lower()  # no dynamic SQL
+    assert owner.execute("""SELECT 1 FROM pg_roles WHERE rolname IN ('app_owner', 'edxso_api', 'edxso_worker')
+        AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolname = 'app_owner' AND rolcanlogin)""").fetchall() == []
+    for role in ("edxso_api", "edxso_worker"):  # nowhere to put an object that shadows a real one
+        assert not any(owner.execute("""SELECT has_schema_privilege(%(r)s, 'app', 'CREATE') AS a, has_schema_privilege(%(r)s, 'public', 'CREATE') AS b,
+            has_database_privilege(%(r)s, current_database(), 'CREATE, TEMP') AS c""", {"r": role}).fetchone().values())
+
+
+def test_login_lookup_returns_one_exact_account(user, other, api_db):
+    """The API can get a password hash this way, by design (finding F-16). Only for an address it already knows."""
+    def lookup(email):
+        return api_db.execute("SELECT * FROM login_lookup(%s)", (email,)).fetchall()
+    assert [r["password_hash"][:10] for r in lookup(user.email)] == ["$argon2id$"]
+    for guess in ("%", "", None, "' OR '1'='1", user.email + "' --"):
+        assert lookup(guess) == []
+
+
 ADMIN_COMMANDS = ["FLUSHALL", "CONFIG GET *", "ACL LIST", "ACL SETUSER api +@all", "KEYS *", "SCAN 0", "INFO", "SHUTDOWN NOSAVE",
                   "MODULE LIST", "CLIENT LIST", "MONITOR", "SAVE", "REPLICAOF a 1", "PUBLISH a b"]
 

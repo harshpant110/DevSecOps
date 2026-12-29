@@ -1,2 +1,2 @@
-$ scripts/test.sh   # version 783cb5c
-85 passed, 1 warning in 8.78s
+$ scripts/test.sh   # application code of 29463ed, plus 3 new tests for finding F-16
+88 passed, 1 warning in 13.92s

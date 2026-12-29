@@ -21,13 +21,14 @@ table{border-collapse:collapse;width:100%}th{color:#fff;text-align:left;padding:
 <tr><td>Admin functions<td>Privilege escalation<td>Role checked in API and database, audit log, alert<td>User gets 403, AdminActivity alert</tr>
 <tr><td>Code, prompts, secrets<td>Exposure in bundle, Git or logs (F-07)<td>Server-side only, bundle check, Gitleaks<td>Bundle: 0 hits. Leaked local password found, rotated (F-14: twice)</tr>
 <tr><td>Job queue, rate-limit counters<td>A compromised API forging jobs, stopping the worker or resetting limits (F-13, F-15)<td>One Redis user per role<td>38 forbidden commands refused in tests, live before and after</tr>
+<tr><td>Password hashes, sessions<td>Someone in control of the API fetching hashes or acting as any user (F-16)<td>No direct table access, one known address per call, Argon2id<td>Tests list the functions each role may call. Remaining risk accepted</tr>
 <tr><td>Images and packages<td>Known vulnerabilities (F-06)<td>Patched at build, Trivy blocks the release<td>37 high or critical before, 0 after</tr>
 <tr><td>Detection<td>Attacks or outages nobody notices (F-08)<td>13 alerts, synthetic journey<td>Incident detected in 147 s, again in 141 s, security alerts fired</tr></table>
 <div class=row><div><h2>Risk map: where each finding stood when found</h2>
 <table class=heat><tr><th><th>Low impact<th>Medium impact<th>High impact</tr>
 <tr><th>Easy to exploit<td class=r2><span class="id fixed">F-05</span><td class=r3><span class="id fixed">F-03</span><td class=r4><span class="id fixed">F-01</span><span class="id fixed">F-02</span></tr>
 <tr><th>Needs some access or skill<td class=r1><span class="id open">F-10</span><span class="id fixed">F-09</span><td class=r2><span class="id fixed">F-04</span><span class="id fixed">F-08</span><td class=r3><span class="id fixed">F-06</span><span class="id open">F-12</span></tr>
-<tr><th>Needs a foothold first<td class=r1><span class="id open">F-11</span><span class="id fixed">F-13</span><span class="id open">F-15</span><td class=r1><span class="id fixed">F-07</span><span class="id fixed">F-14</span><td class=r2></tr></table>
+<tr><th>Needs a foothold first<td class=r1><span class="id open">F-11</span><span class="id fixed">F-13</span><span class="id open">F-15</span><td class=r1><span class="id fixed">F-07</span><span class="id fixed">F-14</span><span class="id open">F-16</span><td class=r2></tr></table>
 <p class=sub><span class="id fixed">fixed and retested</span> <span class="id open">open or accepted</span></p></div>
 <div><h2>Before and after</h2><div id=b></div><p class=sub>Red: first working version. Green: after the fixes. Same script, same machine.</p></div></div>
 <script>for(const [n,b,a,m,u] of [["Security checks passed",12,30,30,"of 30"],["Page loads answered, scraper",300,40,300,"of 300"],["List reads answered, one session",300,118,300,"of 300"],["Wrong passwords tried",30,10,30,"of 30"],["Jobs accepted, 50 users",0,100,100,"of 100"],["High or critical image CVEs",37,0,37,""]])

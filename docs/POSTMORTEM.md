@@ -80,7 +80,7 @@ Owners are roles, because the timeline names nobody. "Built" means it exists and
 | 1 | Reconcile and refund the 312 generations, and write to those customers | Repair | Support lead, Backend lead | P0 | 1 working day | Procedure above |
 | 2 | Refuse to build a frontend that points at a developer or non-HTTPS address | Prevent | Frontend lead | P0 | 2 days | Built: `check-bundle.mjs`, run by the image build |
 | 3 | Deploy only through a script that smoke-tests the real journey and restores the previous version on failure | Prevent | DevOps | P0 | 1 week | Built: `scripts/deploy.sh` |
-| 4 | Synthetic journey every 30 seconds, paging after 2 minutes | Detect | SRE | P0 | 1 week | Built: `UserJourneyBroken` |
+| 4 | Synthetic journey every 30 seconds, paging after 2 minutes | Detect | SRE | P0 | 1 week | Built: `UserJourneyBroken`. It reaches a log here, not a pager |
 | 5 | Reserve credits and charge only on success, in the same transaction as the job | Prevent | Backend lead | P0 | 2 weeks | Built |
 | 6 | Find out which path deducted credits without a generation, and remove it | Investigate | Backend lead | P0 | 2 days | Not applicable |
 | 7 | Alert when people sign up and nobody creates a job | Detect | SRE | P1 | 1 week | Built: `SignupsWithoutGenerations` |

@@ -14,7 +14,7 @@ flowchart LR
     n["Nginx (Cloudflare in front, in production)<br/>volume, declared bots, attack strings,<br/>path allowlist, headers, overwrites client IP and request ID"]
   end
   subgraph z2["APPLICATION: no internet route"]
-    a["API<br/>who are you, may you, how often<br/>role edxso_api: own rows only"]
+    a["API<br/>who are you, may you, how often<br/>role edxso_api: own rows,<br/>plus login and session functions"]
   end
   subgraph z3["PRIVATE: no internet route, data stores unreachable from the edge"]
     w["Worker and dispatcher<br/>prompt template, business logic<br/>role edxso_worker: no table access"]
@@ -44,7 +44,7 @@ Rendered: [trust-boundaries.png](evidence/trust-boundaries.png). One-page visual
 | Surface | Reachable by | Exposes | Protection |
 |---|---|---|---|
 | `/`, `/assets/*` | anyone | HTML, JS, CSS | page rate limit, CSP, bundle check |
-| `POST /api/auth/register`, `GET /api/auth/challenge` | anyone | free credits | proof of work, 30 a minute per address |
+| `POST /api/auth/register`, `GET /api/auth/challenge` | anyone | free credits | proof of work, 30 sign-ups a minute per address |
 | `POST /api/auth/login`, `logout` | anyone | sessions | 10 attempts per 15 min per account and address, 100 per account, equal timing and message |
 | `GET /api/me`, `/api/jobs`, `/api/jobs/{id}`, `/api/jobs/{id}/result`, `/api/credits` | signed-in user | own data | session, ownership filter, row level security, 120 requests a minute per user, pages of 20 |
 | `POST /api/generate` | signed-in user | worker time, credits | the above, idempotency key, 5 active jobs, strict schema |
@@ -91,11 +91,12 @@ Results: [security-before.txt](evidence/security-before.txt) (12 of 30 pass), [s
 | F-08 | Medium | Monitoring | Two security alerts were blind. Counters that first appear above zero look unchanged to Prometheus, so 441 rejected requests raised nothing. And the new login limit kept failures below the alert threshold | Attacks go unnoticed | Series start at zero, throttled logins count | SRE | **Fixed.** Alert fired on the repeat, rule test added |
 | F-09 | Low | Test tooling | The test stack inherited the project name from `.env` and replaced the running database container. The volume was not affected | A test run could interrupt a real service | Explicit project name in `scripts/test.sh` | DevOps | **Fixed.** Tests ran beside the live stack |
 | F-10 | Low | Accounts | Registration says when an email is taken | Reveals who has an account | Needs email verification, which needs a mail service | Product | Accepted. Slowed by F-03's fix |
-| F-11 | Low | Monitoring | Prometheus and Alertmanager have no login | Local users can read metrics and silence alerts | Bind to loopback here. Put behind single sign-on when shared. The metrics network also lets the edge and probe reach the metrics ports of other services (not PostgreSQL or Redis, see [isolation.txt](evidence/isolation.txt)) | SRE | Accepted for local use |
+| F-11 | Low | Monitoring | Prometheus and Alertmanager have no login | Local users can read metrics and silence alerts | Bind to loopback here. Put behind single sign-on when shared. The metrics network also lets its containers reach each other's metrics ports (not PostgreSQL or Redis, see [isolation.txt](evidence/isolation.txt)). For the API that is the application port, so a compromised probe or monitoring container could call it past the edge, without address limits and with a forged client address. Sessions, ownership checks and account limits still apply | SRE | Accepted for local use |
 | F-12 | Medium | Transport | The local stack uses HTTP, so the session cookie has no `Secure` flag | Session theft on a network | TLS at Cloudflare or a load balancer, then `COOKIE_SECURE=true` | DevOps | **Open**, required before any non-local use. See [below](#why-there-is-no-local-tls-f-12) |
-| F-13 | Low | Redis | API and worker share one Redis password | A compromised API could empty the queue or reset limits. It could not change credits, and lost messages are republished | One Redis user per role: the API may only touch rate-limit counters and sign-up challenges, the worker and dispatcher only the queue. No administrative commands for either. [`start.sh`](../infra/redis/start.sh) | Backend | **Fixed.** 38 forbidden commands refused in tests. Live before and after: [redis-acl.txt](evidence/redis-acl.txt) |
+| F-13 | Low | Redis | API and worker share one Redis password | Someone with that password could empty the queue or reset limits. Redis holds no credits, and lost messages are republished | One Redis user per role: the API may only touch rate-limit counters and sign-up challenges, the worker and dispatcher only the queue. No administrative commands for either. [`start.sh`](../infra/redis/start.sh) | Backend | **Fixed.** 38 forbidden commands refused in tests. Live before and after: [redis-acl.txt](evidence/redis-acl.txt) |
 | F-14 | Medium | Deployment | The rotation for F-07 was undone about 10 minutes later. Deployments ran migrations in a throwaway container, so Compose kept an older one with the old password in its environment. Starting the worker again ran that one too, and it put the leaked password back. Found by the crash test: the worker could no longer log in, while its health check stayed green. [recovery-first-run.txt](evidence/recovery-first-run.txt) | A leaked password works again, and generation stops | Deployments replace that container. A worker that cannot log in now exits, which raises `ServiceDown` and fails the deployment | DevOps | **Fixed.** After stopping and starting the worker and Redis, the old password is refused and the new one works. [recovery.txt](evidence/recovery.txt) |
 | F-15 | Low | Worker | A queue message that is not valid JSON makes Celery stop the worker. Found while testing F-13 | Generation pauses for some seconds. Before F-13 was fixed, the API's password was enough to do it | Only the worker's own Redis user can write to the queue, and Docker restarts the worker | Backend | Accepted. The restart is tested in [recovery.txt](evidence/recovery.txt) |
+| F-16 | Medium | Accounts | [ARCHITECTURE.md](ARCHITECTURE.md#who-can-get-a-password-hash) said the API's database role cannot read password hashes. It cannot read the column, but `login_lookup` returns the hash of any address it is given, and `create_session` opens a session for any user. Found in a document review, no way to abuse it from outside was found | Someone who controls the API can crack hashes offline and act as any user | Documentation corrected, tests list exactly which functions each role may call. Closing it needs a separate login service with its own database role | Backend | Accepted. The API must verify passwords. Hashes are Argon2id, and one call returns one known address |
 
 Severity is judgement: ease of attack times damage, for a product like this one on the internet.
 
@@ -122,7 +123,7 @@ Active and tested here is the Nginx configuration in [`nginx.conf`](../infra/ngi
 | | Stops | Does not stop |
 |---|---|---|
 | Address limits | One machine sending too much | Many addresses. They also hit schools and offices behind one address, which is why ours are high |
-| Account limits | One account copying quickly, whatever its address | A patient account below 120 a minute, or many accounts |
+| Account limits | One account copying quickly, whatever its address | A patient account below 120 a minute, or many accounts. They are off while Redis is down. And 100 wrong passwords from ten or more addresses block an account's login for up to 15 minutes, for its owner too |
 | User agent rules | Honest or lazy bots. Our own test browser got in by changing one string | Anyone who lies |
 | Proof of work | Cheap mass registration | An attacker who pays for CPU, or a bot in a real browser |
 | WAF strings | Noise from scanners | Logic flaws such as reading another user's job. Only authorization stops that |

@@ -24,10 +24,23 @@ One person leads and decides. Another writes down times and actions. Fixing come
 |---|---|
 | Bad release | `scripts/rollback.sh` |
 | Abusive address | Add `deny <address>;` in the `server` block of `infra/nginx/nginx.conf`, then deploy. Behind Cloudflare: block it there |
-| Taken-over account | `docker compose exec postgres psql -U postgres edxso -c "DELETE FROM app.sessions WHERE user_id = (SELECT id FROM app.users WHERE email = '...')"`, then reset its password |
+| Taken-over account | [Lock the account](#lock-an-account) |
 | Leaked database, Redis or Grafana password | See [Rotate a secret](#rotate-a-secret) |
 | Wrong charges | `docker compose stop dispatcher worker`. Submissions still queue safely and credits stay reserved |
 | Data exposure | `docker compose stop edge`. The site goes offline and nothing is lost |
+
+#### Lock an account
+
+There is no password reset. This makes the current password useless, then ends every session. Put the address in both lines:
+
+```bash
+docker compose exec -T postgres psql -U postgres edxso <<'SQL'
+UPDATE app.users SET password_hash = regexp_replace(password_hash, '[^$]+$', repeat('A', 43)) WHERE email = 'someone@example.test';
+DELETE FROM app.sessions WHERE user_id = (SELECT id FROM app.users WHERE email = 'someone@example.test');
+SQL
+```
+
+The old password cannot be brought back. The owner of the account needs a new one, which this demo has no function for.
 
 ### 3. Preserve evidence, before changing more
 
@@ -67,6 +80,8 @@ docker compose logs --no-log-prefix edge api dispatcher worker | grep <request I
 ```
 
 ## Alerts
+
+Here alerts reach only Alertmanager, the dashboard and the log of `alert-sink` (`docker compose logs alert-sink`). Nobody is notified until a real channel is added in [`alertmanager.yml`](../infra/alertmanager/alertmanager.yml).
 
 | Alert | First steps |
 |---|---|

@@ -68,7 +68,7 @@ Measured on one laptop. Details and raw output are in the linked documents.
 | [Load test](docs/LOAD_TEST.md) | Method, before and after, what broke first |
 | [Postmortem](docs/POSTMORTEM.md) | The fictional incident |
 | [Runbook](docs/RUNBOOK.md) | Incident response, alerts, credit reconciliation, secret rotation |
-| [Verification](docs/VERIFICATION.md) | Every requirement with its status and evidence, commands and results, known limitations |
+| [Verification](docs/VERIFICATION.md) | Every requirement with its status and evidence, commands and results, gaps and known limitations |
 | [Contributing](CONTRIBUTING.md) | Engineering, security and commit rules |
 | [AI disclosure](docs/AI_DISCLOSURE.md) | What AI did and what was verified |
 
@@ -86,4 +86,4 @@ docs/        documents, and evidence/ with raw output and screenshots
 
 ## Continuous integration
 
-Every pull request runs the tests, all scans, and the whole stack end to end. The release is blocked by a failed test, any secret, a HIGH or CRITICAL vulnerability that has a fix, a HIGH or CRITICAL misconfiguration, a frontend that points at a developer machine, or a failed user journey. Lower severities and vulnerabilities without a fix are printed as warnings. The scans also run daily, which is how a newly published critical vulnerability raises an alert.
+Every pull request and every push to `main` runs the tests, all scans, and the whole stack end to end. The `release-gate` job fails on a failed test, any secret, a HIGH or CRITICAL vulnerability that has a fix, a HIGH or CRITICAL misconfiguration, a frontend that points at a developer machine, or a failed user journey. Lower severities and vulnerabilities without a fix are printed as warnings. The scans are also scheduled daily, so that a newly published vulnerability turns the run red. Branch protection is not enabled on GitHub yet, so a failed gate is visible but does not stop a push.

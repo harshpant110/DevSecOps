@@ -1,0 +1,6 @@
+Throwaway stack (project edxso-fresh, application code of 29463ed), 29 December 2026, through the edge. Status and seconds.
+redis up      | /api/me (200, 0.0) | login (200, 0.0) | generate (202, 0.0)
+redis paused  | /api/me (200, 1.0) | login (200, 3.1) | generate (202, 1.0)
+redis stopped | /api/me (200, 5.0) | login (200, 15.1) | generate (202, 5.0)
+14 wrong passwords at once, redis stopped: 14 x 401 after 10.1 to 10.2 s, no 429 (the limit is 10)
+redis back    | /api/me (200, 0.0) | login (200, 0.0) | generate (202, 0.0)
