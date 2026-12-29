@@ -1,0 +1,52 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f2, #15181b);
+  --card: light-dark(#fff, #1e2226);
+  --ink: light-dark(#1b2320, #e8ebe9);
+  --muted: light-dark(#5b6761, #9ba7a1);
+  --line: light-dark(#d9deda, #343b3f);
+  --accent: light-dark(#0b5d4e, #5fd3b8);
+  --on-accent: light-dark(#fff, #0c1f1a);
+  --bad: light-dark(#a12622, #ff9a92);
+  --busy: light-dark(#8a5a00, #f0c060);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink) }
+h1, h2, p { margin: 0 }
+h2 { font-size: 1.1rem }
+header { display: flex; gap: 1rem; align-items: center; padding: .75rem 1.5rem; background: var(--card); border-bottom: 1px solid var(--line) }
+header .muted { margin-left: auto; overflow: hidden; text-overflow: ellipsis }
+.studio { max-width: 70rem; margin: auto; padding: 1.5rem; display: grid; gap: 1.5rem }
+.auth { max-width: 26rem; margin: 10vh auto; padding: 1rem; display: grid; gap: 1rem }
+.columns { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; display: grid; gap: 1rem; min-width: 0 }
+.credits { display: flex; flex-wrap: wrap; gap: .25rem 2rem; align-items: baseline }
+.credits b { font-size: 1.8rem; font-variant-numeric: tabular-nums }
+.credits p { flex-basis: 100% }
+.muted, small { color: var(--muted); font-size: .875rem }
+label { display: grid; gap: .3rem; font-size: .9rem; font-weight: 600 }
+label small { font-weight: 400 }
+input, textarea, select, button { font: inherit; border-radius: 6px }
+input, textarea, select { width: 100%; padding: .5rem .6rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-weight: 400 }
+button { padding: .55rem 1rem; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer }
+button:disabled { opacity: .5; cursor: not-allowed }
+button.link { background: none; color: var(--accent); padding: .25rem; justify-self: start }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.error { color: var(--bad) }
+.loading { padding: 2rem }
+.jobs { list-style: none; margin: 0; padding: 0; display: grid }
+.jobs li { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--line) }
+.jobs img, .thumb { width: 160px; height: 90px; border-radius: 6px; background: var(--bg) }
+.thumb.running { background: linear-gradient(90deg, var(--bg) 30%, var(--line) 50%, var(--bg) 70%) 0 0 / 300% 100%; animation: sweep 1.6s linear infinite }
+@keyframes sweep { from { background-position: 100% 0 } to { background-position: 0 0 } }
+@media (prefers-reduced-motion: reduce) { .thumb.running { animation: none } }
+.badge { margin-left: .6rem; font-size: .8rem; font-weight: 600; color: var(--muted) }
+.badge.running { color: var(--busy) } .badge.succeeded { color: var(--accent) } .badge.failed { color: var(--bad) }
+code { font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; display: block }
+.scroll { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: .9rem }
+th, td { text-align: left; padding: .4rem .5rem; border-top: 1px solid var(--line); white-space: nowrap }
+.num { text-align: right; font-variant-numeric: tabular-nums }
+.inline { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end }
+@media (max-width: 48rem) { .columns { grid-template-columns: minmax(0, 1fr) } .jobs li { grid-template-columns: minmax(0, 1fr) } }

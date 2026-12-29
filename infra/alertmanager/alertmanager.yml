@@ -1,0 +1,14 @@
+# Every alert goes to alert-sink, which logs it: a local stand-in for a pager.
+# For a real channel add e.g. a slack_configs receiver and read its URL from a file (api_url_file), never inline.
+route:
+  receiver: sink
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: sink
+    webhook_configs:
+      - url: http://alert-sink:8080/
+        send_resolved: true

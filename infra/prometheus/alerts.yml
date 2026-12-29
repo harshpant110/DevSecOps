@@ -1,0 +1,99 @@
+# Every alert names its first action. Runbook: docs/RUNBOOK.md
+groups:
+  - name: operations
+    rules:
+      # The incident in the assignment: the page loads, sign-ups work, Generate does not.
+      # The probe runs every 30s and reads the API address from the deployed page: worst case about 3 minutes.
+      - alert: UserJourneyBroken
+        expr: edxso_probe_success == 0 or absent(edxso_probe_success)
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: Visitors cannot log in and generate a video
+          action: "Run: docker compose logs --tail 20 probe. If a deployment just happened, run scripts/rollback.sh"
+      # Second, independent detector that uses real traffic only.
+      - alert: SignupsWithoutGenerations
+        expr: sum(increase(edxso_signups_total[5m])) >= 3 and sum(increase(edxso_jobs_created_total[5m])) == 0
+        labels: { severity: critical }
+        annotations:
+          summary: People are signing up but nobody can create a job
+          action: Open the site, press Generate, and check the browser's network tab for the API address
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum(rate(edxso_edge_requests_total{status=~"5..",route=~"auth|generate|admin|api"}[5m]))
+            / sum(rate(edxso_edge_requests_total{route=~"auth|generate|admin|api"}[5m])) > 0.05
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests fail with a server error"
+          action: "Run: docker compose logs api | grep unhandled_error"
+      - alert: ApiLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(edxso_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "95th percentile API latency is {{ $value | humanizeDuration }}"
+          action: Check database connections and CPU on the dashboard; raise API_REPLICAS if the API is saturated
+      - alert: ServiceDown
+        expr: up == 0 or absent(up{job="api"}) or absent(up{job="worker"})
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} is not responding"
+          action: "Run: docker compose ps, then docker compose logs {{ $labels.job }}"
+      - alert: DatabaseDown
+        expr: edxso_database_up == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: The dispatcher cannot query PostgreSQL
+          action: "Run: docker compose ps postgres. Do not remove the pgdata volume"
+      - alert: QueueStalled
+        expr: edxso_oldest_queued_job_seconds > 600
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "The oldest job has waited {{ $value | humanizeDuration }}"
+          action: Check that a worker is up; raise WORKER_CONCURRENCY or WORKER_REPLICAS if all are busy
+      - alert: JobFailureRateHigh
+        expr: |
+          sum(increase(edxso_job_attempts_total{outcome="failed"}[10m])) >= 3
+            and sum(increase(edxso_job_attempts_total{outcome="failed"}[10m]))
+              / sum(increase(edxso_job_attempts_total{outcome=~"failed|succeeded"}[10m])) > 0.2
+        labels: { severity: warning }
+        annotations:
+          summary: More than 20% of jobs failed for good in the last 10 minutes
+          action: "Group by error_code: docker compose logs worker | grep job_finished"
+      - alert: CreditLedgerMismatch
+        expr: edxso_credit_mismatches > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} account(s) disagree with their ledger"
+          action: Stop granting or refunding and query app.credit_mismatches (runbook, credit reconciliation)
+
+  - name: security
+    rules:
+      - alert: LoginFailureSpike
+        expr: sum(increase(edxso_auth_failures_total[5m])) > 20
+        labels: { severity: warning, category: security }
+        annotations:
+          summary: "{{ $value | humanize }} failed logins in 5 minutes"
+          action: "Find the source: docker compose logs api | grep login_failed"
+      - alert: AuthorizationProbing
+        expr: sum(increase(edxso_access_denied_total{reason=~"job_not_visible|not_admin"}[5m])) > 10
+        labels: { severity: warning, category: security }
+        annotations:
+          summary: Somebody is requesting other users' jobs or admin functions
+          action: "Find the user_id: docker compose logs api | grep -E '\"status\": (403|404)'"
+      - alert: AbnormalRequestVolume
+        expr: sum(increase(edxso_edge_requests_total{status=~"403|429"}[5m])) > 100
+        labels: { severity: warning, category: security }
+        annotations:
+          summary: "The edge or API rejected {{ $value | humanize }} requests in 5 minutes"
+          action: "Find the client_ip: docker compose logs edge | grep '\"status\":429'"
+      - alert: AdminActivity
+        expr: sum by (action) (increase(edxso_admin_actions_total[10m])) > 0
+        labels: { severity: info, category: security }
+        annotations:
+          summary: "Privileged action: {{ $labels.action }}"
+          action: Confirm it was expected; details are in app.audit_log

@@ -1,0 +1,34 @@
+target http://localhost:8080, 2026-12-29 16:26:43 IST
+
+PASS  authorization  owner reads a job                                          200
+PASS  authorization  other user reads a job                                     404
+PASS  authorization  anonymous reads a job                                      401
+PASS  storage        other user downloads the video                             404
+PASS  storage        video is not on a public path                              200, app shell
+PASS  authorization  user calls an admin function                               403
+PASS  authorization  user grants credits                                        403
+PASS  csrf           cross-site POST                                            403
+FAIL  exposure       GET /docs                                                  200, app shell
+FAIL  exposure       GET /openapi.json                                          200, app shell
+FAIL  exposure       GET /metrics                                               200, app shell
+FAIL  exposure       GET /healthz                                               200, app shell
+FAIL  exposure       GET /readyz                                                200, app shell
+FAIL  exposure       GET /.env                                                  200, app shell
+FAIL  exposure       GET /.git/config                                           200, app shell
+PASS  exposure       GET /api/openapi.json                                      404
+PASS  exposure       GET /api/metrics                                           404
+PASS  exposure       secrets, prompts, internal hosts in the bundle             232252 bytes searched, found []
+FAIL  headers        Content-Security-Policy                                    missing
+FAIL  headers        X-Content-Type-Options                                     missing
+FAIL  headers        X-Frame-Options                                            missing
+FAIL  headers        Referrer-Policy                                            missing
+FAIL  headers        Permissions-Policy                                         missing
+FAIL  headers        server version hidden                                      nginx/1.31.7
+FAIL  bots           declared scripting client                                  200
+FAIL  bots           sign-up without a solved challenge                         201
+FAIL  scraping       300 anonymous page loads                                   702/s, 200: 300
+FAIL  scraping       300 list reads in one session (bulk extraction)            453/s, 200: 300
+PASS  scraping       60 guessed job IDs find nothing                            404: 60
+FAIL  brute force    30 wrong passwords for one account                         401: 30
+
+12 of 30 checks passed

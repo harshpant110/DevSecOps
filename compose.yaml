@@ -1,0 +1,202 @@
+name: edxso
+# EDXSO demo studio. See docs/ARCHITECTURE.md for the trust boundaries these networks implement.
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-backend: &backend
+  <<: *hardened
+  image: edxso-backend:${APP_VERSION:-dev}
+  build: ./backend
+
+services:
+  # ---------------------------------------------------------------- edge: the only public entry point
+  edge:
+    <<: *hardened
+    image: edxso-edge:${APP_VERSION:-dev}
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+      args: { VITE_API_BASE: "${VITE_API_BASE:-/api}" }
+    ports: ["127.0.0.1:${EDGE_PORT:-8080}:8080"]
+    networks: [front, app, metrics]
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9113/healthz"], interval: 10s, timeout: 3s, retries: 5 }
+    mem_limit: 128m
+
+  # ---------------------------------------------------------------- application
+  api:
+    <<: *backend
+    networks: [app, data, metrics]
+    environment:
+      SERVICE: api
+      APP_VERSION: ${APP_VERSION:-dev}
+      DATABASE_URL: postgresql://edxso_api:${API_DB_PASSWORD:?run scripts/init-env.sh}@postgres:5432/edxso
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ALLOW_SIMULATED_FAILURES: ${ALLOW_SIMULATED_FAILURES:-false}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+    volumes: ["media:/media:ro"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/readyz"], interval: 10s, timeout: 6s, retries: 5, start_period: 20s }
+    deploy: { replicas: "${API_REPLICAS:-1}" }
+    mem_limit: 384m
+
+  worker:
+    <<: *backend
+    command: celery -A app.worker worker --pool=threads --concurrency=${WORKER_CONCURRENCY:-4} --loglevel=info --without-gossip --without-mingle
+    networks: [data, metrics]
+    environment:
+      SERVICE: worker
+      DATABASE_URL: &worker-db postgresql://edxso_worker:${WORKER_DB_PASSWORD:?}@postgres:5432/edxso
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      GENERATION_MIN_SECONDS: ${GENERATION_MIN_SECONDS:-30}
+      GENERATION_MAX_SECONDS: ${GENERATION_MAX_SECONDS:-90}
+    volumes: ["media:/media"]
+    stop_grace_period: 100s # longer than the slowest job, so a deployment lets running jobs finish
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9100/metrics"], interval: 10s, timeout: 3s, retries: 5, start_period: 20s }
+    deploy: { replicas: "${WORKER_REPLICAS:-1}" }
+    mem_limit: 384m
+
+  dispatcher:
+    <<: *backend
+    command: python -m app.dispatcher
+    networks: [data, metrics]
+    environment:
+      SERVICE: dispatcher
+      DATABASE_URL: *worker-db
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+      DB_POOL_SIZE: 2
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9100/metrics"], interval: 10s, timeout: 3s, retries: 5, start_period: 10s }
+    mem_limit: 192m
+
+  # One-shot: roles, migrations, synthetic probe account. The only container that knows the owner password.
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: python -m app.cli migrate
+    networks: [data]
+    environment:
+      SERVICE: migrate
+      MIGRATION_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/edxso
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?}
+      PROBE_EMAIL: probe@example.test
+      PROBE_PASSWORD: ${PROBE_PASSWORD:?}
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:?}
+    depends_on: { postgres: { condition: service_healthy } }
+
+  # ---------------------------------------------------------------- data
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    networks: [data]
+    environment:
+      POSTGRES_DB: edxso
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "edxso", "-h", "127.0.0.1"], interval: 5s, timeout: 3s, retries: 10, start_period: 30s }
+    mem_limit: 512m
+
+  redis:
+    <<: *hardened
+    image: redis:8.12.2-alpine
+    user: redis
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction"]
+    networks: [data]
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD:?}", REDISCLI_AUTH: "${REDIS_PASSWORD:?}" }
+    volumes: ["redisdata:/data"]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"], interval: 5s, timeout: 3s, retries: 10 }
+    mem_limit: 256m
+
+  # ---------------------------------------------------------------- monitoring
+  probe:
+    <<: *backend
+    command: python -m app.probe
+    networks: [front, metrics] # sees the site as a visitor does, never the API directly
+    environment:
+      SERVICE: probe
+      PROBE_EMAIL: probe@example.test
+      PROBE_PASSWORD: ${PROBE_PASSWORD:?}
+    depends_on: { edge: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9100/metrics"], interval: 10s, timeout: 3s, retries: 5, start_period: 15s }
+    mem_limit: 96m
+
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=15d"]
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    networks: [ops, metrics]
+    volumes: ["./infra/prometheus:/etc/prometheus:ro", "promdata:/prometheus"]
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"], interval: 10s, timeout: 3s, retries: 5 }
+    mem_limit: 512m
+
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    ports: ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
+    networks: [ops, metrics]
+    volumes: ["./infra/alertmanager:/etc/alertmanager:ro", "amdata:/alertmanager"]
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/ready"], interval: 10s, timeout: 3s, retries: 5 }
+    mem_limit: 128m
+
+  alert-sink:
+    <<: *backend
+    command: python -m app.alert_sink
+    networks: [metrics]
+    environment: { SERVICE: alert-sink }
+    mem_limit: 64m
+
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:13.4.1
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3300}:3000"]
+    networks: [ops, metrics]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/edxso.json
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"], interval: 10s, timeout: 3s, retries: 10, start_period: 30s }
+    mem_limit: 512m
+
+networks:
+  front:                    # visitors (and the probe) reach the edge
+  app: { internal: true }   # edge to API
+  data: { internal: true }  # API and workers to PostgreSQL and Redis; no route to the internet
+  metrics: { internal: true }
+  ops:                      # lets monitoring UIs publish on 127.0.0.1
+
+volumes:
+  pgdata:
+  redisdata:
+  media:                    # private: only the worker writes it, only the API reads it
+  promdata:
+  amdata:
+  grafanadata:

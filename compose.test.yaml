@@ -1,0 +1,26 @@
+# Throwaway backend test stack, in-memory database, no published ports.
+# Run it only through scripts/test.sh: the explicit -p there keeps it apart from the real stack even if
+# COMPOSE_PROJECT_NAME is set in .env.
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment: { POSTGRES_DB: edxso, POSTGRES_PASSWORD: throwaway }
+    tmpfs: [/var/lib/postgresql]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "edxso", "-h", "127.0.0.1"], interval: 1s, retries: 60 }
+  redis:
+    image: redis:8.12.2-alpine
+  tests:
+    build: { context: ./backend, target: test }
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://postgres:throwaway@postgres:5432/edxso
+      API_DB_PASSWORD: throwaway-api
+      WORKER_DB_PASSWORD: throwaway-worker
+      DATABASE_URL: postgresql://edxso_api:throwaway-api@postgres:5432/edxso
+      WORKER_DATABASE_URL: postgresql://edxso_worker:throwaway-worker@postgres:5432/edxso
+      REDIS_URL: redis://redis:6379/0
+      COOKIE_SECURE: "false"
+      ALLOW_SIMULATED_FAILURES: "true"
+      GENERATION_MIN_SECONDS: 0
+      GENERATION_MAX_SECONDS: 0
+      MEDIA_DIR: /tmp
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }

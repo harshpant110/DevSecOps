@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+psycopg[binary,pool]
+celery[redis]
+redis
+argon2-cffi
+alembic
+prometheus-client
