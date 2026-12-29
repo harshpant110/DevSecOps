@@ -68,5 +68,7 @@ Everything below was run on 29 December 2026 on the owner's laptop, against the 
 - **Logs stay in Docker** (30 MB per service) and are lost with the container. A real deployment needs central storage.
 - **One of each service.** PostgreSQL, Redis and the host are single points of failure, and a deployment interrupts service for some seconds.
 - **No email verification, password reset or second factor.**
-- **Browser use is not tested automatically.** It was driven with a script during development, and the screenshots show it.
+- **Browser use is not tested automatically.** It was driven with a script during development: success, failure with credits returned, and retry, see [app-finished.png](evidence/app-finished.png).
+- **Restoring over the live database was not rehearsed.** Every deployment restores its backup into a scratch database and checks it, but the final renaming steps in DEPLOYMENT.md have not been run.
+- **The `AdminActivity` notification is missing from `alert-notifications.jsonl`.** The alert is in the screenshot, but the log with its notification was lost when a deployment replaced the container, which is the log limitation above.
 - **Queue length can be too high** when jobs wait over 15 minutes, because their messages are published again. The copies do nothing.

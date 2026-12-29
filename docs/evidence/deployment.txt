@@ -1,0 +1,23 @@
+$ scripts/deploy.sh
+backups/edxso-20261229-171746.dump: 216 jobs, 600 ledger entries, 0 mismatches (restore verified)
+{"ts": "2026-12-29T11:48:15.057+00:00", "level": "info", "service": "probe", "event": "probe_ok"}
+deployed ac6f741 (previous: 4cb3c2f)
+real	0m29.820s
+exit 0
+
+$ scripts/deploy.sh incident   # the broken frontend from the incident
+backups/edxso-20261229-171910.dump: 217 jobs, 605 ledger entries, 0 mismatches (restore verified)
+{"ts": "2026-12-29T11:49:48.683+00:00", "level": "error", "service": "probe", "event": "probe_failed", "step": "generate", "reason": "URLError: <urlopen error [Errno 111] Connection refused>"}
+version incident failed
+{"ts": "2026-12-29T11:50:23.611+00:00", "level": "info", "service": "probe", "event": "probe_ok"}
+restored ac6f741
+real	1m13.907s
+exit 1
+
+$ tail -3 .deploy/history
+03e855d
+4cb3c2f
+ac6f741
+$ image id of :current equals :ac6f741
+sha256:135e8962b3768854a20774c1df7991aa615bd4ffe053fbf423fcb125a439f08c
+sha256:135e8962b3768854a20774c1df7991aa615bd4ffe053fbf423fcb125a439f08c

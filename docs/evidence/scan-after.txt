@@ -1,4 +1,4 @@
-scan of 4cb3c2f and images :current, 2026-12-29T17:12:16+05:30
+scan of ac6f741 and images :current, 2026-12-29T17:24:58+05:30
 PASS   secrets in git history (gitleaks)
 PASS   locked dependencies (trivy)
 PASS   Dockerfiles (trivy)

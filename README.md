@@ -18,6 +18,8 @@ scripts/init-env.sh
 docker compose up -d --build --wait
 ```
 
+![One ready video, one failed with credits returned, one ready after a retry](docs/evidence/app-finished.png)
+
 Open http://localhost:8080, create an account with any made-up address such as `maya@example.test`, and generate a video. "Demo outcome" lets you see a failure and its refund. Grafana is at http://localhost:3300 (user `admin`, password in `.env`).
 
 To stop and keep all data: `docker compose down`. Configuration, deployment, rollback, backup and troubleshooting: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
