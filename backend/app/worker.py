@@ -8,6 +8,7 @@ from pathlib import Path
 from celery import Celery
 from celery.signals import setup_logging, worker_init, worker_ready
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
+from psycopg_pool import PoolTimeout
 
 from . import config, logs
 from .db import pool, tx
@@ -55,7 +56,10 @@ def _logging(**_):
 
 @worker_init.connect
 def _start(**_):
-    pool.open()
+    try:
+        pool.open(wait=True, timeout=30)
+    except PoolTimeout:  # SystemExit, because Celery only logs an Exception raised here and would look healthy
+        raise SystemExit("worker cannot log in to PostgreSQL")
     start_http_server(config.METRICS_PORT)
     CAPACITY.set(config.WORKER_CONCURRENCY)
 

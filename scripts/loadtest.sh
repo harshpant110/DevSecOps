@@ -18,7 +18,7 @@ docker compose run --rm migrate python -m app.cli seed-loadtest 50
   # Exact names only: a looser pattern once copied WORKER_DB_PASSWORD into this file (finding F-07).
   grep -E '^(GENERATION_MIN_SECONDS|GENERATION_MAX_SECONDS|WORKER_CONCURRENCY|WORKER_REPLICAS|API_REPLICAS|DB_POOL_SIZE)=' .env
   docker compose ps --format '{{.Service}} {{.Image}}' | sort | uniq -c
-  echo "API restarts before: $(docker inspect -f '{{.RestartCount}}' $(docker compose ps -q api) | paste -sd+ | bc)"
+  echo "API restarts before: $(docker compose ps -q api | xargs docker inspect -f '{{.RestartCount}}' | paste -sd+ | bc)"
 } > "$out-env.txt"
 
 echo "seconds,redis_queue,queued,running,succeeded,failed" > "$out-queue.csv"
@@ -44,5 +44,5 @@ kill $sampler
   sql "SELECT 'queue wait median/p95/max: ' || round(percentile_cont(0.5) WITHIN GROUP (ORDER BY w)::numeric) || ' / ' || round(percentile_cont(0.95) WITHIN GROUP (ORDER BY w)::numeric) || ' / ' || round(max(w)::numeric) || ' s'
          FROM (SELECT extract(epoch FROM started_at - created_at) AS w FROM app.jobs WHERE idempotency_key LIKE 'load-$run-%') t"
   echo "accounts that disagree with their ledger: $(sql 'SELECT count(*) FROM app.credit_mismatches')"
-  echo "API restarts after: $(docker inspect -f '{{.RestartCount}}' $(docker compose ps -q api) | paste -sd+ | bc)"
+  echo "API restarts after: $(docker compose ps -q api | xargs docker inspect -f '{{.RestartCount}}' | paste -sd+ | bc)"
 } | tee "$out-jobs.txt"

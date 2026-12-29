@@ -38,7 +38,12 @@ Measured on one laptop. Details and raw output are in the linked documents.
 
 | | Before | After |
 |---|---|---|
-RESULT_ROWS
+| 50 users log in at once | API killed 5 times, 0 of 100 jobs accepted | 0 errors, 100 of 100 jobs accepted and finished |
+| Time to finish 100 jobs | 25 min 7 s with 4 worker slots | 4 min 50 s with 25 |
+| Security checks passed | 12 of 30 | 30 of 30 |
+| High or critical image vulnerabilities | 37 | 0 |
+| Broken frontend goes live | The assignment's incident was found by users | Alert after 147 s, rolled back in 74 s |
+| Credits charged twice or lost, in every test | | 0 |
 
 ## Test it
 

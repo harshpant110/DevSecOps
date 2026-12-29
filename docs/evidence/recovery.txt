@@ -1,9 +1,17 @@
-17:01:39  worker killed while running b7c191d2-9930-461e-ac0c-03df8627ebb5
-17:01:44  PASS  job is still marked running until its lease expires  reserve
-17:02:36  PASS  reaper returned the job to the queue  attempt 1, ledger reserve
-17:03:32  PASS  second attempt finished it  attempt 2
-17:03:33  PASS  charged exactly once  reserve,charge
-17:03:39  PASS  five repeated messages changed nothing  reserve,charge
-17:03:44  PASS  job accepted while Redis is down  a03e3792-2eaa-4893-acd6-8e2617041c8e
-17:03:52  PASS  and waits in PostgreSQL  
-17:04:48  PASS  job ran after Redis came back  reserve,charge
+version 4cb3c2f, 29 December 2026, IST
+17:10:42  worker killed while running f5deab09-086f-4360-87c4-374083361270
+17:10:48  PASS  job is still marked running until its lease expires  reserve
+17:11:40  PASS  reaper returned the job to the queue  attempt 1, ledger reserve
+17:12:46  PASS  second attempt finished it  attempt 2
+17:12:46  PASS  charged exactly once  reserve,charge
+17:12:52  PASS  five repeated messages changed nothing  reserve,charge
+17:12:58  PASS  job accepted while Redis is down  b5d82d11-935b-4fe0-8f43-276020ddddcf
+17:13:06  PASS  and waits in PostgreSQL  
+17:14:36  PASS  job ran after Redis came back  reserve,charge
+17:14:42  published=t, queue deleted=1
+17:17:04  PASS  lost message was published again  reserve,charge
+17:17:04  PASS  restarted worker logs in with the current password  
+17:17:05  PASS  every account matches its ledger  
+17:17:05  PASS  no job was charged or released twice  
+migrate container, UTC: migrate-1  | 2026-12-29T11:39:51.119989571Z migrations applied
+migrate container, UTC: migrate-1  | 2026-12-29T11:44:43.932405736Z migrations applied
