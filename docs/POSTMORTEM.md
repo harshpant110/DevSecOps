@@ -98,4 +98,16 @@ Owners are roles, because the timeline names nobody. "Built" means it exists and
 | One-command rollback (8) | Mitigated in minutes instead of 40 |
 | Charge on success (5) | Failures stay annoying, but cost customers nothing |
 
-REPLAY_RESULTS
+## Replay
+
+The incident was replayed on the local stack: a frontend with `http://localhost:8000/api` was put live by hand, past the pipeline. Output: [incident-replay.txt](evidence/incident-replay.txt). Screenshots: [dashboard](evidence/incident-dashboard.png), [firing alerts](evidence/incident-prometheus-alerts.png).
+
+| | Incident | Replay |
+|---|---|---|
+| Detection | 2 h 20 min, by a customer | 2 min 27 s, by `UserJourneyBroken` |
+| Rollback | 40 min, by hand | 74 s, with one command |
+| Credits lost | 312 generations | none |
+| Same frontend through the normal build | | refused, see [bad-frontend-build-refused.txt](evidence/bad-frontend-build-refused.txt) |
+
+One difference: in this application sign-up uses the same API address, so real visitors could not have signed up either. For `SignupsWithoutGenerations`, five fictional sign-ups were sent directly to the API.
+

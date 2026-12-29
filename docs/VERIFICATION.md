@@ -1,0 +1,72 @@
+# Verification
+
+Everything below was run on 29 December 2026 on the owner's laptop, against the local stack. Status words:
+
+- **Verified:** built, run, and the result is linked.
+- **Partly verified:** built, but some part could not be run here.
+- **Blocked:** needs an account or access this project does not have.
+
+## Assignment requirements
+
+### Part A
+
+| Requirement | Status | Implementation | Evidence |
+|---|---|---|---|
+| **1.** `POST /api/generate` returns a job ID immediately | Verified | [`main.py`](../backend/app/main.py) | Submit median 36 ms under load, [final-k6.json](../loadtest/results/final-k6.json) |
+| Separate worker and queue, 30 to 90 s sleep | Verified | [`worker.py`](../backend/app/worker.py), Redis, Celery | [final-jobs.txt](../loadtest/results/final-jobs.txt) |
+| `GET /api/jobs/{id}`, safe retries, failure handling | Verified | [`0001_initial.sql`](../backend/migrations/versions/0001_initial.sql) | [recovery.txt](evidence/recovery.txt), [backend-tests.txt](evidence/backend-tests.txt) |
+| Credits: reserve, deduct on success only, no double charge, reconciliation explained | Verified | same, [ARCHITECTURE.md](ARCHITECTURE.md#credits) | same, 0 mismatches after every run |
+| **2.** Infrastructure as code | Verified | [`compose.yaml`](../compose.yaml), [`scripts/`](../scripts) | [fresh-clone.txt](evidence/fresh-clone.txt) |
+| Reproducible, setup, deployment, rollback, configuration documented | Verified | [DEPLOYMENT.md](DEPLOYMENT.md) | [deployment.txt](evidence/deployment.txt), [incident-replay.txt](evidence/incident-replay.txt) |
+| No committed secrets, `.env.example` | Verified, one slip found and fixed | [`init-env.sh`](../scripts/init-env.sh), Gitleaks | [scan-after.txt](evidence/scan-after.txt), finding F-07 |
+| **3.** Request rate, errors, latency, queue, job failures, worker health | Verified | [`prometheus/`](../infra/prometheus) | [incident-dashboard.png](evidence/incident-dashboard.png) |
+| Dashboard and at least three alerts, incident detected within five minutes | Verified: 9 operational alerts, 147 s | [`alerts.yml`](../infra/prometheus/alerts.yml) | [incident-replay.txt](evidence/incident-replay.txt), [alert screenshot](evidence/incident-prometheus-alerts.png) |
+| Structured JSON logs, journey traceable | Verified | [`logs.py`](../backend/app/logs.py) | [trace.jsonl](evidence/trace.jsonl) |
+| **4.** Load test, 50 concurrent users, before and after | Verified | [`loadtest/`](../loadtest) | [LOAD_TEST.md](LOAD_TEST.md) |
+| Architecture diagram, dashboard and alert screenshots | Verified | | [`evidence/`](evidence) |
+
+### Part B
+
+| Requirement | Status | Implementation | Evidence |
+|---|---|---|---|
+| **5.** Blameless postmortem, refund plan, preventing controls | Verified (document) | [POSTMORTEM.md](POSTMORTEM.md) | Incident replayed |
+| **6.** Attack surface map | Verified | [SECURITY.md](SECURITY.md#attack-surface) | |
+| Bundle and network inspection | Verified | [`check-bundle.mjs`](../frontend/check-bundle.mjs), [`security_test.py`](../scripts/security_test.py) | [security-after.txt](evidence/security-after.txt) |
+| Authentication, authorization, cross-user access | Verified | API, SQL roles | same, [backend-tests.txt](evidence/backend-tests.txt) |
+| Database permissions, row level security, storage access | Verified. Supabase is not used, so its policies do not apply | [ARCHITECTURE.md](ARCHITECTURE.md#database) | [backend-tests.txt](evidence/backend-tests.txt) |
+| Cloudflare **or equivalent** edge layer | Verified for Nginx. **Blocked** for Cloudflare: no account or domain. Setup documented, not run | [`nginx.conf`](../infra/nginx/nginx.conf), [SECURITY.md](SECURITY.md#edge-protection) | before and after files |
+| Controlled scraping test with detection or mitigation | Verified | [`security_test.py`](../scripts/security_test.py) | [security-before.txt](evidence/security-before.txt), [security-after.txt](evidence/security-after.txt), [security-alerts.png](evidence/security-alerts.png) |
+| Findings register with retest | Verified: 13 findings, 9 fixed and retested | [SECURITY.md](SECURITY.md#findings-register) | per finding |
+| **7.** Dependency, secret and image scans | Verified locally | [`scan.sh`](../scripts/scan.sh) | [scan-before.txt](evidence/scan-before.txt), [scan-after.txt](evidence/scan-after.txt) |
+| Checks in CI, blocking and warning defined | **Partly verified.** The workflow passes `actionlint` and its commands were run locally. It has never run on GitHub, because nothing was pushed | [`ci.yml`](../.github/workflows/ci.yml) | [fresh-clone.txt](evidence/fresh-clone.txt) |
+| Dependabot | **Partly verified.** Configured, starts after the first push | [`dependabot.yml`](../.github/dependabot.yml) | |
+| At least two security alerts | Verified: 4, all seen firing | [`alerts.yml`](../infra/prometheus/alerts.yml) | [security-alerts.png](evidence/security-alerts.png), [alert-notifications.jsonl](evidence/alert-notifications.jsonl) |
+| Incident response runbook | Verified (document) | [RUNBOOK.md](RUNBOOK.md) | Rollback, trace and rotation steps were used for real |
+| Trust-boundary diagram, visual assessment, before and after for two fixes | Verified | | [trust-boundaries.png](evidence/trust-boundaries.png), [security-assessment.png](evidence/security-assessment.png) |
+
+## Commands and results
+
+| Command | Result | Output |
+|---|---|---|
+| `scripts/test.sh` | 46 passed | [backend-tests.txt](evidence/backend-tests.txt) |
+| `promtool test rules`, `check config` | pass, 13 rules | in CI |
+| `python3 scripts/security_test.py` | 12 of 30, then 30 of 30 | [before](evidence/security-before.txt), [after](evidence/security-after.txt) |
+| `python3 scripts/recovery_test.py` | RECOVERY_RESULT | [recovery.txt](evidence/recovery.txt) |
+| `scripts/loadtest.sh` | 0, 100, 100 of 100 jobs | [LOAD_TEST.md](LOAD_TEST.md) |
+| `scripts/scan.sh` | 3 blocking results, then 0 | [before](evidence/scan-before.txt), [after](evidence/scan-after.txt) |
+| `scripts/deploy.sh` with a good and a broken version | deployed, and restored | [deployment.txt](evidence/deployment.txt) |
+| `scripts/replay-incident.sh`, `scripts/rollback.sh` | alert after 147 s, rolled back in 74 s | [incident-replay.txt](evidence/incident-replay.txt) |
+| Network isolation checks | edge cannot reach the data stores, API and worker cannot reach the internet | [isolation.txt](evidence/isolation.txt) |
+| Fresh clone, CI's end-to-end steps | FRESH_RESULT | [fresh-clone.txt](evidence/fresh-clone.txt) |
+
+## Known limitations
+
+- **No TLS** locally. Required, with `COOKIE_SECURE=true`, before any other use (F-12).
+- **Cloudflare is not active.** The edge rules that were tested are Nginx's.
+- **CI has not run on GitHub**, and branch protection is not set. After the first push, make `release-gate` a required check and turn on Dependabot alerts.
+- **Alerts go to a log**, not to a person. A real channel needs its own credentials.
+- **Logs stay in Docker** (30 MB per service) and are lost with the container. A real deployment needs central storage.
+- **One of each service.** PostgreSQL, Redis and the host are single points of failure, and a deployment interrupts service for some seconds.
+- **No email verification, password reset or second factor.**
+- **Browser use is not tested automatically.** It was driven with a script during development, and the screenshots show it.
+- **Queue length can be too high** when jobs wait over 15 minutes, because their messages are published again. The copies do nothing.

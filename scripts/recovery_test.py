@@ -110,6 +110,8 @@ dc("start", "worker")
 j = wait(job, "succeeded", "failed")
 check("lost message was published again", j["status"] == "succeeded", ledger(job))
 
+check("restarted worker logs in with the current password",
+      "authentication failed" not in dc("logs", "--since", "5m", "worker"))
 check("every account matches its ledger", sql("SELECT count(*) FROM app.credit_mismatches") == "0")
 check("no job was charged or released twice", sql("""SELECT count(*) FROM (SELECT job_id FROM app.credit_ledger
     WHERE kind IN ('charge', 'release') GROUP BY job_id HAVING count(*) > 1) t""") == "0")

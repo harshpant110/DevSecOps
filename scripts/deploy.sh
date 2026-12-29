@@ -11,8 +11,9 @@ previous=$(tail -1 "$HISTORY" 2>/dev/null || true)
 have "$version" || APP_VERSION=$version docker compose build
 [ -n "$(docker compose ps -q postgres)" ] && scripts/backup.sh
 activate "$version"
-if docker compose up -d --no-build --wait-timeout 200 --wait postgres redis && docker compose run --rm -T migrate \
-   && start_app && docker compose up -d --no-build --wait prometheus alertmanager grafana && smoke; then
+if docker compose up -d --no-build --wait-timeout 200 --wait postgres redis && migrate \
+   && start_app && docker compose up -d --no-build --wait prometheus alertmanager grafana \
+   && docker compose kill -s HUP prometheus alertmanager && smoke; then # HUP: read changed rules
   echo "$version" >> "$HISTORY"
   echo "deployed $version (previous: ${previous:-none})"
 else

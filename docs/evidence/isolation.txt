@@ -1,0 +1,21 @@
+edge -> postgres/redis:
+nc: bad address 'postgres'
+unreachable postgres 5432
+nc: bad address 'redis'
+unreachable redis 6379
+api, worker -> internet:
+unreachable internet
+unreachable internet
+probe -> api directly on the app network:
+{"ok":true}published ports:
+alertmanager 127.0.0.1:9093->9093/tcp
+edge 127.0.0.1:8080->8080/tcp
+grafana 127.0.0.1:3300->3000/tcp
+prometheus 127.0.0.1:9090->9090/tcp
+users in containers:
+edge 101
+api 10001
+worker 10001
+redis 999
+prometheus 65534
+grafana 472

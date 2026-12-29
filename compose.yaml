@@ -131,7 +131,7 @@ services:
   probe:
     <<: *backend
     command: python -m app.probe
-    networks: [front, metrics] # sees the site as a visitor does, never the API directly
+    networks: [front, metrics] # goes through the edge like a visitor; "metrics" is only for being scraped
     environment:
       SERVICE: probe
       PROBE_EMAIL: probe@example.test
