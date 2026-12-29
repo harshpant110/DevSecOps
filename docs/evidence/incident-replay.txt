@@ -1,0 +1,10 @@
+$ scripts/replay-incident.sh
+16:39:57 bad frontend is live
+16:42:24 UserJourneyBroken is firing, 147 seconds after the deployment
+
+$ time scripts/rollback.sh
+{"ts": "2026-12-29T11:13:59.502+00:00", "level": "info", "service": "probe", "event": "probe_ok"}
+rolled back from incident to 78e4642
+real	1m13.639s
+user	0m0.264s
+sys	0m0.117s

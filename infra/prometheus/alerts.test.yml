@@ -31,9 +31,23 @@ tests:
       - { series: "edxso_signups_total", values: "5x60" }
       - { series: "edxso_jobs_created_total", values: "9x60" }
       - { series: "edxso_auth_failures_total", values: "0+0.1x60" }
+      - { series: 'edxso_rate_limited_total{scope="login"}', values: "0x60" }
       - { series: 'edxso_edge_requests_total{route="api",status="200"}', values: "0+10x60" }
     alert_rule_test:
       - { eval_time: 9m, alertname: UserJourneyBroken }
       - { eval_time: 9m, alertname: SignupsWithoutGenerations }
       - { eval_time: 9m, alertname: LoginFailureSpike }
       - { eval_time: 9m, alertname: ApiErrorRateHigh }
+  # Guessing one password: the login limit stops it after 10 tries, and the alert still sees it.
+  - interval: 10s
+    input_series:
+      - { series: "edxso_auth_failures_total", values: "0x5 0+2x5 10x40" }
+      - { series: 'edxso_rate_limited_total{scope="login"}', values: "0x10 0+4x5 20x35" }
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: LoginFailureSpike
+        exp_alerts:
+          - exp_labels: { severity: warning, category: security }
+            exp_annotations:
+              summary: 30 failed or throttled logins in 5 minutes
+              action: "Find the source: docker compose logs api | grep login_failed"

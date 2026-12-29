@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><style>
+body{font:15px/1.4 system-ui,sans-serif;margin:32px;width:1500px;color:#1b2330;background:#fff}
+h1{font-size:28px;margin:0}h2{font-size:18px;margin:28px 0 10px}.sub{color:#5a6473;margin:4px 0 0}
+table{border-collapse:collapse;width:100%}th{color:#fff;text-align:left;padding:9px 12px}td{border:1px solid #d6dce5;padding:8px 12px;vertical-align:top}
+.a{background:#2160a5}.t{background:#b34444}.c{background:#108a86}.e{background:#22794f}
+.row{display:grid;grid-template-columns:660px 1fr;gap:48px}
+.heat td{height:92px;width:170px;text-align:left}.heat th{background:none;color:#1b2330;font-weight:600;font-size:13px}
+.r1{background:#e8f3ec}.r2{background:#fff4d6}.r3{background:#ffdcc2}.r4{background:#f5b9b4}
+.id{display:inline-block;padding:2px 8px;border-radius:12px;font-weight:600;font-size:13px;margin:2px;border:1.5px solid #1b2330}
+.fixed{background:#fff}.open{background:#1b2330;color:#fff}
+.bar{display:grid;grid-template-columns:230px 1fr 90px;gap:4px 10px;align-items:center;font-size:14px;margin-bottom:10px}
+.bar b{font-weight:600;grid-row:span 2}.bar i{display:block;height:16px;border-radius:3px}.bf{background:#b34444}.af{background:#22794f}
+</style>
+<h1>Visual security assessment</h1><p class=sub>EDXSO demo studio, local stack, synthetic data, 29 December 2026. Finding IDs refer to docs/SECURITY.md.</p>
+<h2>Asset, threat, control, evidence</h2>
+<table><tr><th class=a>Asset<th class=t>Threat<th class=c>Control<th class=e>Evidence</tr>
+<tr><td>API availability<td>Memory exhaustion through logins, floods (F-01, F-02)<td>4 hashes at once, limits by address and account<td>Load test: 0 jobs accepted before, 100 of 100 after</tr>
+<tr><td>Accounts<td>Password guessing, mass sign-up (F-02, F-03)<td>10 tries per 15 minutes, single-use proof of work<td>30 guesses answered before, 10 after. Sign-up without proof: 422</tr>
+<tr><td>Jobs, videos, credit history<td>Reading another user's data<td>Ownership filter, row level security, private volume<td>Other user 404, anonymous 401, SQL role sees no rows</tr>
+<tr><td>Credits<td>Double charge, self-granted credits<td>SQL functions, one settlement per job, append-only ledger<td>Database refuses direct writes. 0 mismatches after crash tests</tr>
+<tr><td>Admin functions<td>Privilege escalation<td>Role checked in API and database, audit log, alert<td>User gets 403, AdminActivity alert</tr>
+<tr><td>Code, prompts, secrets<td>Exposure in bundle, Git or logs (F-07)<td>Server-side only, bundle check, Gitleaks<td>Bundle: 0 hits. Leaked local password found, rotated</tr>
+<tr><td>Images and packages<td>Known vulnerabilities (F-06)<td>Patched at build, Trivy blocks the release<td>37 high or critical before, 0 after</tr>
+<tr><td>Detection<td>Attacks or outages nobody notices (F-08)<td>13 alerts, synthetic journey<td>Incident detected in 147 s, security alerts fired</tr></table>
+<div class=row><div><h2>Risk map: where each finding stood when found</h2>
+<table class=heat><tr><th><th>Low impact<th>Medium impact<th>High impact</tr>
+<tr><th>Easy to exploit<td class=r2><span class="id fixed">F-05</span><td class=r3><span class="id fixed">F-03</span><td class=r4><span class="id fixed">F-01</span><span class="id fixed">F-02</span></tr>
+<tr><th>Needs some access or skill<td class=r1><span class="id open">F-10</span><span class="id fixed">F-09</span><td class=r2><span class="id fixed">F-04</span><span class="id fixed">F-08</span><td class=r3><span class="id fixed">F-06</span><span class="id open">F-12</span></tr>
+<tr><th>Needs a foothold first<td class=r1><span class="id open">F-11</span><span class="id open">F-13</span><td class=r1><span class="id fixed">F-07</span><td class=r2></tr></table>
+<p class=sub><span class="id fixed">fixed and retested</span> <span class="id open">open or accepted</span></p></div>
+<div><h2>Before and after</h2><div id=b></div><p class=sub>Red: first working version. Green: after the fixes. Same script, same machine.</p></div></div>
+<script>for(const [n,b,a,m,u] of [["Security checks passed",12,30,30,"of 30"],["Page loads answered, scraper",300,41,300,"of 300"],["List reads answered, one session",300,118,300,"of 300"],["Wrong passwords tried",30,10,30,"of 30"],["Jobs accepted, 50 users",0,100,100,"of 100"],["High or critical image CVEs",37,0,37,""]])
+document.getElementById('b').innerHTML+=`<div class=bar><b>${n}</b><i class=bf style="width:${Math.max(b/m*100,.6)}%"></i><span>${b} ${u}</span><i class=af style="width:${Math.max(a/m*100,.6)}%"></i><span>${a} ${u}</span></div>`</script>

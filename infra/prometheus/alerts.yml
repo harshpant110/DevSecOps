@@ -74,10 +74,11 @@ groups:
   - name: security
     rules:
       - alert: LoginFailureSpike
-        expr: sum(increase(edxso_auth_failures_total[5m])) > 20
+        # Throttled attempts count too. Without them the login limit would hide the attack it stops.
+        expr: sum(increase(edxso_auth_failures_total[5m])) + sum(increase(edxso_rate_limited_total{scope="login"}[5m])) > 20
         labels: { severity: warning, category: security }
         annotations:
-          summary: "{{ $value | humanize }} failed logins in 5 minutes"
+          summary: "{{ $value | humanize }} failed or throttled logins in 5 minutes"
           action: "Find the source: docker compose logs api | grep login_failed"
       - alert: AuthorizationProbing
         expr: sum(increase(edxso_access_denied_total{reason=~"job_not_visible|not_admin"}[5m])) > 10

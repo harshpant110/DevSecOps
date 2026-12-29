@@ -1,4 +1,4 @@
-target http://localhost:8080, 2026-12-29 16:32:01 IST
+target http://localhost:8080, 2026-12-29 16:44:24 IST
 
 PASS  authorization  owner reads a job                                          200
 PASS  authorization  other user reads a job                                     404
@@ -26,8 +26,8 @@ PASS  headers        Permissions-Policy                                         
 PASS  headers        server version hidden                                      nginx
 PASS  bots           declared scripting client                                  403
 PASS  bots           sign-up without a solved challenge                         422
-PASS  scraping       300 anonymous page loads                                   1051/s, 200: 41, 429: 259
-PASS  scraping       300 list reads in one session (bulk extraction)            536/s, 200: 118, 429: 182
+PASS  scraping       300 anonymous page loads                                   1002/s, 200: 41, 429: 259
+PASS  scraping       300 list reads in one session (bulk extraction)            562/s, 200: 118, 429: 182
 PASS  scraping       60 guessed job IDs find nothing                            404: 60
 PASS  brute force    30 wrong passwords for one account                         401: 10, 429: 20
 

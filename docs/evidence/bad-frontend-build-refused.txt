@@ -1,0 +1,4 @@
+#12 0.632 BLOCK index.html: developer or internal address: http://localhost:8000/api
+#12 0.634 BLOCK api-base is "http://localhost:8000/api"
+#12 0.634 3 files checked, api-base "http://localhost:8000/api", 2 problem(s)
+#12 ERROR: process "/bin/sh -c VITE_API_BASE=\"$VITE_API_BASE\" npm run build && npm run check-bundle" did not complete successfully: exit code: 1
