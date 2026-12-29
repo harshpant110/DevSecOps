@@ -1,3 +1,4 @@
+import hashlib
 import os
 import uuid
 
@@ -88,8 +89,16 @@ class Account:
         return self.get(f"/api/jobs/{job_id}").json()
 
 
+def solve(http):
+    c = http.get("/api/auth/challenge").json()
+    n = 0
+    while int.from_bytes(hashlib.sha256(f"{c['nonce']}:{n}".encode()).digest()) >> (256 - c["bits"]):
+        n += 1
+    return {"challenge": c["nonce"], "solution": str(n)}
+
+
 def register(http, email, password=PASSWORD):
-    r = http.post("/api/auth/register", json={"email": email, "password": password})
+    r = http.post("/api/auth/register", json={"email": email, "password": password, **solve(http)})
     assert r.status_code == 201, r.text
 
 

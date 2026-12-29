@@ -46,7 +46,7 @@ def connect() -> psycopg.Connection:
 def ensure_user(email: str, password: str, credits: int) -> None:
     """Create a synthetic user if missing, reset its password, and top its balance up to `credits`."""
     with connect() as c:
-        password_hash = PasswordHasher().hash(password)
+        password_hash = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1).hash(password)
         if not c.execute("UPDATE users SET password_hash = %s WHERE email = %s RETURNING id", (password_hash, email)).fetchone():
             c.execute("SELECT register_user(%s, %s)", (email, password_hash))
         user_id, missing = c.execute("""SELECT user_id, %s - (balance - reserved) FROM credit_accounts

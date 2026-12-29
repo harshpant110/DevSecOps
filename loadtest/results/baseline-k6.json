@@ -1,0 +1,26 @@
+{
+  "run": "baseline",
+  "users": 50,
+  "http_requests": 4861,
+  "requests_per_second": 45.6,
+  "jobs_submitted": 0,
+  "unexpected_response_rate": 1,
+  "login_ms": {
+    "med": 454.3,
+    "p(95)": 839.5,
+    "p(99)": 839.9,
+    "max": 840
+  },
+  "submit_ms": {
+    "p(99)": 3.1,
+    "max": 4.2,
+    "med": 1.9,
+    "p(95)": 2.5
+  },
+  "read_ms": {
+    "med": 1.2,
+    "p(95)": 2,
+    "p(99)": 2.9,
+    "max": 5.1
+  }
+}

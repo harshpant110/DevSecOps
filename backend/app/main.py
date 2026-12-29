@@ -2,6 +2,7 @@
 import hashlib
 import json
 import secrets
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,7 +24,10 @@ from .db import pool, tx
 from .logs import log
 
 logs.setup()
-hasher = PasswordHasher()
+# OWASP's argon2id minimum. Each hash holds 19 MiB, so the number computed at once is capped: without the
+# cap, 50 simultaneous logins exhausted the container's memory and killed the API (finding F-01).
+hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
+hash_slots = threading.BoundedSemaphore(4)
 DUMMY_HASH = hasher.hash(secrets.token_hex())
 kv = redis.Redis.from_url(config.REDIS_URL, socket_timeout=1, socket_connect_timeout=1)
 
@@ -34,10 +38,13 @@ SIGNUPS = Counter("edxso_signups_total", "Accounts registered")
 JOBS_CREATED = Counter("edxso_jobs_created_total", "New jobs accepted (idempotent replays excluded)")
 AUTH_FAILURES = Counter("edxso_auth_failures_total", "Failed logins")
 ACCESS_DENIED = Counter("edxso_access_denied_total", "Authorization denials", ["reason"])
+RATE_LIMITED = Counter("edxso_rate_limited_total", "Requests rejected by an application limit", ["scope"])
 ADMIN_ACTIONS = Counter("edxso_admin_actions_total", "Privileged actions", ["action"])
 for _r in ("no_session", "not_admin", "job_not_visible"):
     ACCESS_DENIED.labels(_r)
 ADMIN_ACTIONS.labels("credit_grant")
+for _r in ("user", "login"):
+    RATE_LIMITED.labels(_r)
 
 
 @asynccontextmanager
@@ -109,6 +116,32 @@ def client_ip(request: Request) -> str:
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
 
 
+# ------------------------------------------------------------------ abuse protection
+def limit(scope: str, key: str, maximum: int, seconds: int) -> None:
+    """Fixed-window counter in Redis. The edge limits by address; this limits by account."""
+    try:
+        with kv.pipeline() as p:
+            count = p.incr(f"rl:{key}").expire(f"rl:{key}", seconds, nx=True).execute()[0]
+    except redis.RedisError:
+        # Fail open: the edge limits still apply, and losing Redis should not lock everyone out.
+        log.error("rate_limit_unavailable", extra={"scope": scope})
+        return
+    if count > maximum:
+        RATE_LIMITED.labels(scope).inc()
+        raise HTTPException(429, "rate_limited", {"Retry-After": str(seconds)})
+
+
+def spend_challenge(nonce: str, solution: str) -> None:
+    """Accept a proof of work once. Fails closed: without Redis there are no sign-ups."""
+    try:
+        known = kv.getdel(f"pow:{nonce}")
+    except redis.RedisError:
+        raise HTTPException(503, "signup_unavailable")
+    digest = hashlib.sha256(f"{nonce}:{solution}".encode()).digest()
+    if not known or int.from_bytes(digest) >> (256 - config.POW_BITS):
+        raise HTTPException(422, "challenge_failed")
+
+
 # ------------------------------------------------------------------ sessions
 def _digest(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
@@ -121,6 +154,7 @@ def current_user(request: Request) -> dict:
             user = c.execute("SELECT * FROM session_user_info(%s)", (_digest(token),)).fetchone()
         if user:
             request.state.user_id = user["id"]
+            limit("user", f"user:{user['id']}", config.USER_REQUESTS_PER_MINUTE, 60)
             return user
     ACCESS_DENIED.labels("no_session").inc()
     raise HTTPException(401, "not_authenticated")
@@ -160,11 +194,29 @@ class Credentials(Body):
     password: str = Field(min_length=12, max_length=128)
 
 
+class Registration(Credentials):
+    challenge: str = Field(max_length=64)
+    solution: str = Field(max_length=32)
+
+
+@app.get("/api/auth/challenge")
+def challenge():
+    nonce = secrets.token_urlsafe(16)
+    try:
+        kv.set(f"pow:{nonce}", 1, ex=300)
+    except redis.RedisError:
+        raise HTTPException(503, "signup_unavailable")
+    return {"nonce": nonce, "bits": config.POW_BITS}
+
+
 @app.post("/api/auth/register", status_code=201)
-def register(body: Credentials, request: Request, response: Response):
+def register(body: Registration, request: Request, response: Response):
+    spend_challenge(body.challenge, body.solution)
+    with hash_slots:
+        password_hash = hasher.hash(body.password)
     try:
         with tx() as c:
-            user_id = c.execute("SELECT register_user(%s, %s) AS id", (body.email, hasher.hash(body.password))).fetchone()["id"]
+            user_id = c.execute("SELECT register_user(%s, %s) AS id", (body.email, password_hash)).fetchone()["id"]
     except psycopg.errors.UniqueViolation:
         raise HTTPException(409, "email_taken")
     SIGNUPS.inc()
@@ -175,17 +227,26 @@ def register(body: Credentials, request: Request, response: Response):
 
 @app.post("/api/auth/login")
 def login(body: Credentials, request: Request, response: Response):
+    # Per account and address first, so a stranger cannot lock the owner out cheaply; then per account overall.
+    pair = f"login:{body.email}:{client_ip(request)}"
+    limit("login", pair, 10, 900)
+    limit("login", f"login:{body.email}", 100, 900)
     with tx() as c:
         row = c.execute("SELECT * FROM login_lookup(%s)", (body.email,)).fetchone()
     try:
         # Unknown accounts cost the same time as known ones.
-        hasher.verify(row["password_hash"] if row else DUMMY_HASH, body.password)
+        with hash_slots:
+            hasher.verify(row["password_hash"] if row else DUMMY_HASH, body.password)
     except VerifyMismatchError:
         row = None
     if not row:
         AUTH_FAILURES.inc()
         log.warning("login_failed", extra={"request_id": request.state.request_id, "client_ip": client_ip(request)})
         raise HTTPException(401, "invalid_credentials")
+    try:
+        kv.delete(f"rl:{pair}", f"rl:login:{body.email}")
+    except redis.RedisError:
+        pass  # the counters expire on their own
     start_session(response, row["id"])
     return {"email": body.email}
 

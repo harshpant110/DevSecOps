@@ -11,3 +11,5 @@ FROM nginxinc/nginx-unprivileged:1.31.7-alpine
 COPY infra/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY infra/nginx/metrics.js /etc/nginx/njs/metrics.js
 COPY --from=build /src/dist /usr/share/nginx/html
+# A broken edge configuration fails the build, not the deployment.
+RUN nginx -t

@@ -1,0 +1,26 @@
+{
+  "run": "fix1-login",
+  "users": 50,
+  "http_requests": 4620,
+  "requests_per_second": 49,
+  "jobs_submitted": 100,
+  "unexpected_response_rate": 0,
+  "login_ms": {
+    "med": 329.2,
+    "p(95)": 580.4,
+    "p(99)": 603.4,
+    "max": 615.4
+  },
+  "submit_ms": {
+    "med": 48.9,
+    "p(95)": 151.5,
+    "p(99)": 159.1,
+    "max": 166.6
+  },
+  "read_ms": {
+    "med": 3.2,
+    "p(95)": 5.5,
+    "p(99)": 112.9,
+    "max": 165.5
+  }
+}

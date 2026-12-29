@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, resultUrl } from './api.js'
+import { api, resultUrl, solveChallenge } from './api.js'
 
 const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const STATUS = { queued: 'In queue', running: 'Generating', succeeded: 'Ready', failed: 'Failed' }
@@ -40,7 +40,7 @@ function Auth({ onDone }) {
     setBusy(true)
     setError('')
     try {
-      await api(`/auth/${mode}`, { method: 'POST', body: { email, password } })
+      await api(`/auth/${mode}`, { method: 'POST', body: { email, password, ...(register && await solveChallenge()) } })
       await onDone()
     } catch (err) {
       setError(err.message)

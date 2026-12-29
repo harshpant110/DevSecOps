@@ -6,6 +6,8 @@ const MESSAGES = {
   insufficient_credits: 'Not enough credits for another video.',
   too_many_active_jobs: 'You have reached the limit of videos in progress. Wait for one to finish.',
   invalid_request: 'Check the highlighted rules and try again.',
+  challenge_failed: 'The sign-up check expired. Try again.',
+  signup_unavailable: 'Sign-up is paused. Try again in a few minutes.',
   rate_limited: 'Too many requests. Wait a moment and try again.',
 }
 
@@ -28,3 +30,13 @@ export async function api(path, { method = 'GET', body, headers } = {}) {
 }
 
 export const resultUrl = (id) => `${BASE}/jobs/${id}/result`
+
+// Sign-up proof of work: find n so that SHA-256("nonce:n") starts with `bits` zero bits.
+export async function solveChallenge() {
+  const { nonce, bits } = await api('/auth/challenge')
+  const encoder = new TextEncoder()
+  for (let n = 0; ; n++) {
+    const digest = await crypto.subtle.digest('SHA-256', encoder.encode(`${nonce}:${n}`))
+    if (new DataView(digest).getUint32(0) >>> (32 - bits) === 0) return { challenge: nonce, solution: String(n) }
+  }
+}

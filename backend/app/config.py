@@ -14,6 +14,10 @@ JOB_COST = _int("JOB_COST", 10)
 MAX_ACTIVE_JOBS = _int("MAX_ACTIVE_JOBS", 5)
 SESSION_TTL_SECONDS = _int("SESSION_TTL_SECONDS", 8 * 3600)
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").lower() == "true"
+# Per signed-in user. The dashboard needs about 60 a minute with videos in progress.
+USER_REQUESTS_PER_MINUTE = _int("USER_REQUESTS_PER_MINUTE", 120)
+# Sign-up proof of work: about 2^bits SHA-256 hashes, a second or so in a browser.
+POW_BITS = _int("POW_BITS", 16)
 # Lets a request choose a simulated outcome ("flaky", "fail"). Demo and test only.
 ALLOW_SIMULATED_FAILURES = os.environ.get("ALLOW_SIMULATED_FAILURES", "false").lower() == "true"
 DB_POOL_SIZE = _int("DB_POOL_SIZE", 5)

@@ -23,4 +23,5 @@ services:
       GENERATION_MIN_SECONDS: 0
       GENERATION_MAX_SECONDS: 0
       MEDIA_DIR: /tmp
+      POW_BITS: 4
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }

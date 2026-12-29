@@ -1,11 +1,12 @@
 """Authentication, authorization, isolation and database least privilege."""
+import hashlib
 import uuid
 
 import psycopg
 import pytest
 
 from app import cli
-from tests.conftest import PASSWORD
+from tests.conftest import PASSWORD, solve
 
 
 def test_session_lifecycle(http, user):
@@ -54,7 +55,7 @@ def test_admin_functions(http, user, other, owner):
 
 
 def test_role_cannot_be_set_by_the_client(http):
-    r = http.post("/api/auth/register", json={"email": "x@example.test", "password": PASSWORD, "role": "admin"})
+    r = http.post("/api/auth/register", json={"email": "x@example.test", "password": PASSWORD, "role": "admin", **solve(http)})
     assert r.status_code == 422
 
 
@@ -87,6 +88,34 @@ def test_proprietary_prompt_stays_server_side(user, worker_db):
     generate(job)
     for path in (f"/api/jobs/{job}", f"/api/jobs/{job}/result", "/api/jobs", "/api/me"):
         assert "PROPRIETARY" not in user.get(path).text
+
+
+def test_signup_needs_a_fresh_proof_of_work(http):
+    account = {"email": f"{uuid.uuid4().hex}@example.test", "password": PASSWORD}
+    assert http.post("/api/auth/register", json=account).status_code == 422
+    c = http.get("/api/auth/challenge").json()
+    bad = next(n for n in range(999) if hashlib.sha256(f"{c['nonce']}:{n}".encode()).digest()[0] >> 4)
+    r = http.post("/api/auth/register", json={**account, "challenge": c["nonce"], "solution": str(bad)})
+    assert r.json()["error"] == "challenge_failed"
+    proof = solve(http)
+    assert http.post("/api/auth/register", json={**account, **proof}).status_code == 201
+    account["email"] = "second-" + account["email"]
+    assert http.post("/api/auth/register", json={**account, **proof}).json()["error"] == "challenge_failed"
+
+
+def test_password_guessing_is_throttled_per_address(http, user):
+    def login(password, ip):
+        return http.post("/api/auth/login", json={"email": user.email, "password": password},
+                         headers={"X-Real-IP": ip}).status_code
+    assert [login("wrong password!", "192.0.2.1") for _ in range(12)] == [401] * 10 + [429] * 2
+    assert login(PASSWORD, "192.0.2.1") == 429
+    assert login(PASSWORD, "192.0.2.2") == 200  # the owner, elsewhere, is not locked out
+
+
+def test_request_budget_is_per_user(user, other):
+    codes = [user.get("/api/me").status_code for _ in range(125)]
+    assert codes.count(429) == 5
+    assert other.get("/api/me").status_code == 200
 
 
 # ---------------------------------------------------------------- database layer, bypassing the API code
