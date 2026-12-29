@@ -1,20 +1,26 @@
-version 4cb3c2f, 29 December 2026, IST
-17:10:42  worker killed while running f5deab09-086f-4360-87c4-374083361270
-17:10:48  PASS  job is still marked running until its lease expires  reserve
-17:11:40  PASS  reaper returned the job to the queue  attempt 1, ledger reserve
-17:12:46  PASS  second attempt finished it  attempt 2
-17:12:46  PASS  charged exactly once  reserve,charge
-17:12:52  PASS  five repeated messages changed nothing  reserve,charge
-17:12:58  PASS  job accepted while Redis is down  b5d82d11-935b-4fe0-8f43-276020ddddcf
-17:13:06  PASS  and waits in PostgreSQL  
-17:14:36  PASS  job ran after Redis came back  reserve,charge
-17:14:42  published=t, queue deleted=1
-17:17:04  PASS  lost message was published again  reserve,charge
-17:17:04  PASS  restarted worker logs in with the current password  
-17:17:05  PASS  every account matches its ledger  
-17:17:05  PASS  no job was charged or released twice  
-migrate container, UTC: migrate-1  | 2026-12-29T11:39:51.119989571Z migrations applied
-migrate container, UTC: migrate-1  | 2026-12-29T11:44:43.932405736Z migrations applied
+version 783cb5c, 29 December 2026, IST
+19:12:10  worker killed while running 59a1dfae-59d5-4260-a802-5a9f8e3839de
+19:12:16  PASS  job is still marked running until its lease expires  reserve
+19:13:10  PASS  reaper returned the job to the queue  attempt 1, ledger reserve
+19:14:42  PASS  second attempt finished it  attempt 2
+19:14:42  PASS  charged exactly once  reserve,charge
+19:14:48  PASS  five repeated messages changed nothing  reserve,charge
+19:14:54  PASS  job accepted while Redis is down  69e09924-008c-46f5-b1d1-557abf7ecaf4
+19:15:02  PASS  and waits in PostgreSQL  
+19:16:20  PASS  job ran after Redis came back  reserve,charge
+19:16:25  published=t, queue deleted=1
+19:18:07  PASS  lost message was published again  reserve,charge
+19:19:10  PASS  worker restarted itself after a malformed message  reserve,charge
+19:19:10  PASS  restarted worker logs in with the current password  
+19:19:10  PASS  every account matches its ledger  
+19:19:10  PASS  no job was charged or released twice  
+
+2026-12-29 19:31:20 IST, after all restarts of this test run
+migrate container runs so far: 4
+old worker password:     password authentication failed
+current worker password: accepted
+containers of this project that hold the old value: 0 of 12
+running and stopped containers were both checked
 
 Afterwards, version ac6f741: worker started with a wrong database password (finding F-14)
 17:20:30  WORKER_DB_PASSWORD=wrong docker compose up -d --no-build --no-deps --wait --wait-timeout 60 worker

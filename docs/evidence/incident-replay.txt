@@ -8,3 +8,14 @@ rolled back from incident to 78e4642
 real	1m13.639s
 user	0m0.264s
 sys	0m0.117s
+
+Second run, version 783cb5c, 29 December 2026
+$ scripts/replay-incident.sh
+19:28:22 bad frontend is live
+19:30:43 UserJourneyBroken is firing, 141 seconds after the deployment
+exit 0
+$ scripts/rollback.sh
+{"ts": "2026-12-29T14:00:56.384+00:00", "level": "info", "service": "probe", "event": "probe_ok"}
+rolled back from incident to 783cb5c
+real	0m12.863s
+exit 0

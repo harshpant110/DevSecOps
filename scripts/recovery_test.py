@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Break the running local stack on purpose and check that no job is lost and no credit is charged twice.
 
-Kills the worker during a job, loses the queue, repeats messages, and stops Redis. Only this project's containers are
-touched and no volume is removed. Takes about five minutes with the default 30-90 second jobs.
+Kills the worker during a job, loses the queue, repeats messages, stops Redis, and sends a malformed message. Only this
+project's containers are touched and no volume is removed. Takes about seven minutes with the default 30-90 second jobs.
 """
 import json
 import os
@@ -109,6 +109,17 @@ print(f"{time.strftime('%T')}  published={sent}, queue deleted={removed}")
 dc("start", "worker")
 j = wait(job, "succeeded", "failed")
 check("lost message was published again", j["status"] == "succeeded", ledger(job))
+
+# 5. A message Celery cannot read. It stops the worker, so Docker has to bring it back.
+def restarts() -> int:
+    return int(sh("docker", "inspect", "-f", "{{.RestartCount}}", dc("ps", "-aq", "worker")))
+
+
+before = restarts()
+dc("exec", "-T", "redis", "redis-cli", "lpush", "generate", "not json")
+job = submit("Recovery: malformed message")
+j = wait(job, "succeeded", "failed")
+check("worker restarted itself after a malformed message", j["status"] == "succeeded" and restarts() == before + 1, ledger(job))
 
 check("restarted worker logs in with the current password",
       "authentication failed" not in dc("logs", "--since", "5m", "worker"))

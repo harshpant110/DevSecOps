@@ -41,10 +41,10 @@ Measured on one laptop. Details and raw output are in the linked documents.
 | | Before | After |
 |---|---|---|
 | 50 users log in at once | API killed 5 times, 0 of 100 jobs accepted | 0 errors, 100 of 100 jobs accepted and finished |
-| Time to finish 100 jobs | 25 min 7 s with 4 worker slots | 4 min 50 s with 25 |
+| Time to finish 100 jobs | 25 min 7 s with 4 worker slots | 4 min 37 s with 25 |
 | Security checks passed | 12 of 30 | 30 of 30 |
 | High or critical image vulnerabilities | 37 | 0 |
-| Broken frontend goes live | The assignment's incident was found by users | Alert after 147 s, rolled back in 74 s |
+| Broken frontend goes live | The assignment's incident was found by users | Alert after 147 and 141 s in two replays, rolled back with one command |
 | Credits charged twice or lost, in every test | | 0 |
 
 ## Test it
@@ -53,7 +53,7 @@ Measured on one laptop. Details and raw output are in the linked documents.
 |---|---|---|
 | `scripts/test.sh` | Backend tests on real PostgreSQL and Redis, in a throwaway stack | 1 min |
 | `python3 scripts/security_test.py` | Access control, exposure, bots, scraping, guessing, against the running stack | 1 min |
-| `python3 scripts/recovery_test.py` | Kills the worker, stops Redis, loses the queue. Run `docker compose run --rm migrate python -m app.cli seed-loadtest 50` first | 5 min |
+| `python3 scripts/recovery_test.py` | Kills the worker, stops Redis, loses the queue, sends a malformed message. Run `docker compose run --rm migrate python -m app.cli seed-loadtest 50` first | 7 min |
 | `scripts/loadtest.sh <name>` | 50 concurrent users, then watches the queue drain | 6 min |
 | `scripts/scan.sh` | Secrets, dependencies, Dockerfiles, images | 1 min |
 | `scripts/replay-incident.sh` | Puts the broken frontend live and times the alert. Needs one `scripts/deploy.sh` before, `scripts/rollback.sh` after | 3 min |

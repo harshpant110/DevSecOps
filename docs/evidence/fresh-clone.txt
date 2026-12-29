@@ -1,26 +1,25 @@
-fresh clone of 4cb3c2f, project edxso-fresh, new random .env, empty volumes, 2026-12-29T17:12:42+05:30
+fresh clone of the cleaned history 751b3d9, project edxso-fresh, new random .env, empty volumes, 2026-12-29T19:07:06+05:30
 $ docker compose up -d --build --wait --wait-timeout 300
-real	0m54.185s
+real	0m34.018s
 exit 0
 SERVICE        STATUS
-alert-sink     Up 30 seconds
-alertmanager   Up 30 seconds (healthy)
+alert-sink     Up 29 seconds
+alertmanager   Up 29 seconds (healthy)
 api            Up 22 seconds (healthy)
 dispatcher     Up 22 seconds (healthy)
 edge           Up 16 seconds (healthy)
-grafana        Up 30 seconds (healthy)
+grafana        Up 29 seconds (healthy)
 migrate        Exited (0) 22 seconds ago
-postgres       Up 30 seconds (healthy)
+postgres       Up 29 seconds (healthy)
 probe          Up 5 seconds (healthy)
-prometheus     Up 30 seconds (healthy)
-redis          Up 30 seconds (healthy)
+prometheus     Up 29 seconds (healthy)
+redis          Up 29 seconds (healthy)
 worker         Up 22 seconds (healthy)
 $ docker compose run --rm --no-deps -T probe python -m app.probe --once
-{"ts": "2026-12-29T11:43:37.408+00:00", "level": "info", "service": "probe", "event": "probe_ok"}
+{"ts": "2026-12-29T13:37:41.430+00:00", "level": "info", "service": "probe", "event": "probe_ok"}
 exit 0
-$ python3 scripts/security_test.py
-target http://localhost:18080, 2026-12-29 17:13:44 IST
-
+$ python3 scripts/security_test.py http://localhost:18080
+target http://localhost:18080, 2026-12-29 19:07:41 IST
 PASS  authorization  owner reads a job                                          200
 PASS  authorization  other user reads a job                                     404
 PASS  authorization  anonymous reads a job                                      401
@@ -47,10 +46,9 @@ PASS  headers        Permissions-Policy                                         
 PASS  headers        server version hidden                                      nginx
 PASS  bots           declared scripting client                                  403
 PASS  bots           sign-up without a solved challenge                         422
-PASS  scraping       300 anonymous page loads                                   999/s, 200: 41, 429: 259
-PASS  scraping       300 list reads in one session (bulk extraction)            529/s, 200: 118, 429: 182
+PASS  scraping       300 anonymous page loads                                   1034/s, 200: 41, 429: 259
+PASS  scraping       300 list reads in one session (bulk extraction)            535/s, 200: 118, 429: 182
 PASS  scraping       60 guessed job IDs find nothing                            404: 60
 PASS  brute force    30 wrong passwords for one account                         401: 10, 429: 20
-
 30 of 30 checks passed
 exit 0

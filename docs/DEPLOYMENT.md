@@ -14,7 +14,7 @@ scripts/init-env.sh
 docker compose up -d --build --wait
 ```
 
-`init-env.sh` writes `.env` with random passwords (mode 600) and refuses to touch an existing one. Compose then builds the images, waits for the database, runs migrations once, and starts everything in order.
+`init-env.sh` writes `.env` with random passwords (mode 600) and never changes a value in an existing one. After an update that needs new settings, run it again: it adds only the missing ones. Compose then builds the images, waits for the database, runs migrations once, and starts everything in order.
 
 | What | Where | Login |
 |---|---|---|
@@ -73,7 +73,7 @@ scripts/backup.sh
 
 Writes `backups/edxso-<time>.dump`, restores it into a scratch database, checks it, and drops the scratch database. The live database is only read. Backups contain password hashes: keep them private, and copy them off this machine for real use.
 
-To restore for real, into a new database so the damaged one is kept:
+To restore for real, into a new database so the damaged one is kept ([rehearsed](evidence/restore-rehearsal.txt) in a throwaway stack):
 
 1. `docker compose stop edge api worker dispatcher`
 2. `docker compose exec postgres psql -U postgres -c 'CREATE DATABASE edxso_restored'`
@@ -97,7 +97,7 @@ Apply with `docker compose up -d`.
 
 | Symptom | Cause and fix |
 |---|---|
-| `run scripts/init-env.sh` in a Compose error | `.env` is missing or incomplete |
+| `run scripts/init-env.sh` in a Compose error | `.env` is missing, or lacks a setting that is new in this version. The script adds it and keeps the rest |
 | `port is already allocated` | Another program uses it. Change the port in `.env` |
 | `migrate` exited with an error | `docker compose logs migrate`. Nothing else starts until it succeeds |
 | `password authentication failed` after editing `.env` | `docker compose up -d migrate`, see [rotate a secret](RUNBOOK.md#rotate-a-secret) |

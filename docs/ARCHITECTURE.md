@@ -117,6 +117,14 @@ Schema and policies: [`0001_initial.sql`](../backend/migrations/versions/0001_in
 | `edxso_api` | yes | reads the current user's rows through row level security, calls 9 functions, cannot read password hashes or sessions |
 | `edxso_worker` | yes | reads no table, calls 7 functions |
 
+Redis has one user per role as well, defined in [`start.sh`](../infra/redis/start.sh). It holds nothing that cannot be rebuilt.
+
+| Redis user | Used by | Rights |
+|---|---|---|
+| `api` | API | counters and sign-up challenges (`rl:*`, `pow:*`) |
+| `worker` | worker and dispatcher | the queue and Celery's bookkeeping for it |
+| `default` | health check and maintenance inside the container | everything |
+
 `users`, `credit_accounts`, `jobs` and `credit_ledger` have a policy that compares the row's owner with `app.user_id`, which the API sets per transaction. Without it, queries return nothing.
 
 **Limit of row level security here:** the API chooses `app.user_id`. The policies protect against a forgotten `WHERE`, or an injection that can only read. An attacker who runs code inside the API can impersonate any user.

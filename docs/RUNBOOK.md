@@ -109,7 +109,7 @@ Edit the value in `.env`, then:
 | Secret | Apply |
 |---|---|
 | `API_DB_PASSWORD`, `WORKER_DB_PASSWORD`, `PROBE_PASSWORD` | `docker compose up -d` (the `migrate` container sets the new password first) |
-| `REDIS_PASSWORD` | `docker compose up -d` |
+| `REDIS_PASSWORD`, `REDIS_API_PASSWORD`, `REDIS_WORKER_PASSWORD` | `docker compose up -d` |
 | `POSTGRES_PASSWORD` | First `docker compose exec postgres psql -U postgres -c '\password'`, then `docker compose up -d` |
 | `GRAFANA_ADMIN_PASSWORD` | `docker compose exec grafana grafana cli admin reset-admin-password <new>` |
 

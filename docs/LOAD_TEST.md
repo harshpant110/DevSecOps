@@ -14,25 +14,25 @@ scripts/loadtest.sh my-run
 
 Traffic goes through the edge, as in real use. k6 runs on the same computer as the stack.
 
-**Environment:** 12th Gen Intel(R) Core(TM) i5-1235U, 12 threads, 14 GB memory shared with other running projects, Linux 7.0, Docker 29.1. One API container (512 MB limit in runs 2 and 3, 384 MB in run 1), one worker container. Details per run: `loadtest/results/<run>-env.txt`.
+**Environment:** 12th Gen Intel(R) Core(TM) i5-1235U, 12 threads, 14 GB memory shared with other running projects, Linux 7.0, Docker 29.1. One API container (512 MB limit, 384 MB in run 1), one worker container. Details per run: `loadtest/results/<run>-env.txt`.
 
 ## Results
 
-| | 1. Baseline | 2. Login fixed | 3. More worker slots |
-|---|---|---|---|
-| Change | | 4 password hashes at a time, 19 MiB each instead of 64 | 25 jobs at a time instead of 4, edge and account limits active |
-| Unexpected responses | **100%** | 0% | 0% |
-| API restarts | **5** | 0 | 0 |
-| Jobs accepted | **0 of 100** | 100 of 100 | 100 of 100 |
-| Requests per second | 45.6 (all errors) | 49.0 | 50.3 |
-| Login, median / p95 | 454 / 840 ms (all failed) | 329 / 580 ms | 354 / 619 ms |
-| Submit, median / p95 | | 49 / 152 ms | 36 / 174 ms |
-| Read, median / p95 | | 3.2 / 5.5 ms | 3.5 / 6.5 ms |
-| Jobs finished per minute | | 4.0 | **20.7** |
-| Time until the queue was empty | | 25 min 7 s | **4 min 50 s** |
-| Wait before a job starts, median / p95 | | 718 / 1,373 s | **80 / 187 s** |
-| Longest Redis queue seen | | 92 | 51 |
-| Failed jobs, ledger mismatches | | 0, 0 | 0, 0 |
+| | 1. Baseline | 2. Login fixed | 3. More worker slots | 4. Separate Redis users |
+|---|---|---|---|---|
+| Change | | 4 password hashes at a time, 19 MiB each instead of 64 | 25 jobs at a time instead of 4, edge and account limits active | One Redis user per role, no speed change intended |
+| Unexpected responses | **100%** | 0% | 0% | 0% |
+| API restarts | **5** | 0 | 0 | 0 |
+| Jobs accepted | **0 of 100** | 100 of 100 | 100 of 100 | 100 of 100 |
+| Requests per second | 45.6 (all errors) | 49.0 | 50.3 | 49.9 |
+| Login, median / p95 | 454 / 840 ms (all failed) | 329 / 580 ms | 354 / 619 ms | 336 / 589 ms |
+| Submit, median / p95 | | 49 / 152 ms | 36 / 174 ms | 42 / 166 ms |
+| Read, median / p95 | | 3.2 / 5.5 ms | 3.5 / 6.5 ms | 3.4 / 6.0 ms |
+| Jobs finished per minute | | 4.0 | **20.7** | 21.6 |
+| Time until the queue was empty | | 25 min 7 s | **4 min 50 s** | 4 min 37 s |
+| Wait before a job starts, median / p95 | | 718 / 1,373 s | **80 / 187 s** | 85 / 192 s |
+| Longest Redis queue seen | | 92 | 51 | 39 |
+| Failed jobs, ledger mismatches | | 0, 0 | 0, 0 | 0, 0 |
 
 Raw data: [`loadtest/results`](../loadtest/results).
 
@@ -46,7 +46,7 @@ Raw data: [`loadtest/results`](../loadtest/results).
 
 ## Limits of this test
 
-- Each configuration ran once. Differences of a few milliseconds between runs 2 and 3 mean nothing. The changes from 0 to 100 jobs and from 25 to 5 minutes do.
+- Each configuration ran once. Small differences between runs 2, 3 and 4 mean nothing: job lengths are random. The changes from 0 to 100 jobs and from 25 to 5 minutes do.
 - The load generator shares the computer with the stack, and other projects were running.
 - During run 2 the API and edge were redeployed after the 50 users had finished, and the worker was replaced once by the rollback test. It finished its running jobs first and lost none, but that added about a minute to the 25.
 - After 15 minutes in the queue, run 2's waiting jobs were published a second time, as designed for lost messages. The copies were recognised and skipped: 100 jobs, 100 attempts, 100 charges. The Redis queue length is therefore too high at the end of that run.

@@ -1,0 +1,24 @@
+2026-12-29T19:19:14+05:30
+Linux 7.0.0-56-generic
+Model name:                              12th Gen Intel(R) Core(TM) i5-1235U
+CPUs: 12
+Mem:            14Gi       8.1Gi       996Mi       821Mi       6.6Gi       6.5Gi
+Docker 29.10.2
+GENERATION_MIN_SECONDS=30
+GENERATION_MAX_SECONDS=90
+WORKER_CONCURRENCY=25
+DB_POOL_SIZE=5
+API_REPLICAS=1
+WORKER_REPLICAS=1
+      1 alertmanager prom/alertmanager:v0.35.1
+      1 alert-sink edxso-backend:current
+      1 api edxso-backend:current
+      1 dispatcher edxso-backend:current
+      1 edge sha256:135e8962b3768854a20774c1df7991aa615bd4ffe053fbf423fcb125a439f08c
+      1 grafana grafana/grafana:13.4.1
+      1 postgres postgres:18.7-alpine
+      1 probe edxso-backend:current
+      1 prometheus prom/prometheus:v3.17.0
+      1 redis redis:8.12.2-alpine
+      1 worker edxso-backend:current
+API restarts before: 0

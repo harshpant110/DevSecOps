@@ -19,7 +19,7 @@ flowchart LR
   subgraph z3["PRIVATE: no internet route, data stores unreachable from the edge"]
     w["Worker and dispatcher<br/>prompt template, business logic<br/>role edxso_worker: no table access"]
     d[("PostgreSQL<br/>row level security, credit functions")]
-    r[("Redis<br/>password")]
+    r[("Redis<br/>one user per role")]
     m[/"Media volume"/]
   end
   subgraph z4["OPERATIONS: loopback only"]
@@ -82,21 +82,28 @@ Results: [security-before.txt](evidence/security-before.txt) (12 of 30 pass), [s
 | ID | Severity | Asset | Finding and evidence | Business impact | Fix | Owner | Retest |
 |---|---|---|---|---|---|---|---|
 | F-01 | **High** | API | 50 simultaneous logins killed the API: each password hash took 64 MiB and nothing capped how many ran at once. 5 restarts, 0 of 100 jobs accepted. [baseline-k6.json](../loadtest/results/baseline-k6.json) | Anyone can take the product down without an account | At most 4 hashes at once, OWASP's 19 MiB parameters, 512 MB limit | Backend | **Fixed.** 0 errors, 100 of 100 jobs. [fix1-login-k6.json](../loadtest/results/fix1-login-k6.json) |
-| F-02 | **High** | API, accounts | No limit on password guessing, reading or page loads: 30 of 30 guesses, 300 of 300 list reads (453/s) and 300 of 300 pages (702/s) answered | Account takeover, bulk copying, cost | Edge limits by address, API limits by account | Backend, DevOps | **Fixed.** 10 of 30, 118 of 300, 41 of 300 |
+| F-02 | **High** | API, accounts | No limit on password guessing, reading or page loads: 30 of 30 guesses, 300 of 300 list reads (453/s) and 300 of 300 pages (702/s) answered | Account takeover, bulk copying, cost | Edge limits by address, API limits by account | Backend, DevOps | **Fixed.** 10 of 30, 118 of 300, 40 of 300 |
 | F-03 | Medium | Credits | Scripts could register accounts without limit, 100 free credits each | Paid generation given away | Single-use proof of work, 30 sign-ups a minute per address | Backend | **Fixed**, raises the cost only. `422` without a solution |
 | F-04 | Medium | Browser | No CSP, framing, sniffing or referrer headers | Script injection and clickjacking have no second barrier | Strict CSP and headers at the edge | Frontend | **Fixed.** 5 of 5 present |
 | F-05 | Low | Edge | Unknown paths such as `/.env` answered 200 with the app page, and the server version was shown | Hides real mistakes, helps attackers choose exploits | Allowlist of paths, `server_tokens off` | DevOps | **Fixed.** 404 |
 | F-06 | **High** | Images | Published base images carried 1 critical and 36 high vulnerabilities with fixes available | Known exploits in the exposed container | `apk upgrade` at build, curl and pip removed, scan blocks release | DevOps | **Fixed.** 0 known vulnerabilities |
-| F-07 | Medium | Repository | A load-test script copied `WORKER_DB_PASSWORD` into two result files, which were committed locally. Found by Gitleaks before any push | Database access for the worker role, if the database were reachable | Files cleaned, exact names in the script, password rotated | DevOps | **Fixed**, but only together with F-14. The old value is refused. It remains in local history on purpose, see `.gitleaksignore` |
+| F-07 | Medium | Repository | A load-test script copied `WORKER_DB_PASSWORD` into two result files, which were committed locally. Found by Gitleaks before any push | Database access for the worker role, if the database were reachable | Files cleaned, exact names in the script, password rotated | DevOps | **Password fixed** (together with F-14), **history open.** The old value is refused by every database role and held by no container. **The local Git history still contains it** in one commit, which must not be pushed. A cleaned history is ready and passes Gitleaks |
 | F-08 | Medium | Monitoring | Two security alerts were blind. Counters that first appear above zero look unchanged to Prometheus, so 441 rejected requests raised nothing. And the new login limit kept failures below the alert threshold | Attacks go unnoticed | Series start at zero, throttled logins count | SRE | **Fixed.** Alert fired on the repeat, rule test added |
 | F-09 | Low | Test tooling | The test stack inherited the project name from `.env` and replaced the running database container. The volume was not affected | A test run could interrupt a real service | Explicit project name in `scripts/test.sh` | DevOps | **Fixed.** Tests ran beside the live stack |
 | F-10 | Low | Accounts | Registration says when an email is taken | Reveals who has an account | Needs email verification, which needs a mail service | Product | Accepted. Slowed by F-03's fix |
 | F-11 | Low | Monitoring | Prometheus and Alertmanager have no login | Local users can read metrics and silence alerts | Bind to loopback here. Put behind single sign-on when shared. The metrics network also lets the edge and probe reach the metrics ports of other services (not PostgreSQL or Redis, see [isolation.txt](evidence/isolation.txt)) | SRE | Accepted for local use |
-| F-12 | Medium | Transport | The local stack uses HTTP, so the session cookie has no `Secure` flag | Session theft on a network | TLS at Cloudflare or a load balancer, then `COOKIE_SECURE=true` | DevOps | **Open**, required before any non-local use |
-| F-13 | Low | Redis | API and worker share one Redis password | A compromised API could empty the queue or reset limits. It could not change credits, and lost messages are republished | Separate Redis ACL users | Backend | Open |
+| F-12 | Medium | Transport | The local stack uses HTTP, so the session cookie has no `Secure` flag | Session theft on a network | TLS at Cloudflare or a load balancer, then `COOKIE_SECURE=true` | DevOps | **Open**, required before any non-local use. See [below](#why-there-is-no-local-tls-f-12) |
+| F-13 | Low | Redis | API and worker share one Redis password | A compromised API could empty the queue or reset limits. It could not change credits, and lost messages are republished | One Redis user per role: the API may only touch rate-limit counters and sign-up challenges, the worker and dispatcher only the queue. No administrative commands for either. [`start.sh`](../infra/redis/start.sh) | Backend | **Fixed.** 38 forbidden commands refused in tests. Live before and after: [redis-acl.txt](evidence/redis-acl.txt) |
 | F-14 | Medium | Deployment | The rotation for F-07 was undone about 10 minutes later. Deployments ran migrations in a throwaway container, so Compose kept an older one with the old password in its environment. Starting the worker again ran that one too, and it put the leaked password back. Found by the crash test: the worker could no longer log in, while its health check stayed green. [recovery-first-run.txt](evidence/recovery-first-run.txt) | A leaked password works again, and generation stops | Deployments replace that container. A worker that cannot log in now exits, which raises `ServiceDown` and fails the deployment | DevOps | **Fixed.** After stopping and starting the worker and Redis, the old password is refused and the new one works. [recovery.txt](evidence/recovery.txt) |
+| F-15 | Low | Worker | A queue message that is not valid JSON makes Celery stop the worker. Found while testing F-13 | Generation pauses for some seconds. Before F-13 was fixed, the API's password was enough to do it | Only the worker's own Redis user can write to the queue, and Docker restarts the worker | Backend | Accepted. The restart is tested in [recovery.txt](evidence/recovery.txt) |
 
 Severity is judgement: ease of attack times damage, for a product like this one on the internet.
+
+### Why there is no local TLS (F-12)
+
+Here the only network the cookie crosses is this computer's loopback interface: every port is bound to `127.0.0.1`. A self-signed certificate would add a browser warning that teaches people to click through, and would prove nothing about production. So F-12 stays open instead of being marked fixed.
+
+In production: a real certificate at Cloudflare or a load balancer, a redirect from HTTP to HTTPS, an HSTS header at the edge, `COOKIE_SECURE=true` (the default outside this local `.env`), and an encrypted hop to the origin, for example Cloudflare Tunnel. Then retest that the cookie carries `Secure` and that plain HTTP is refused.
 
 ## Edge protection
 
@@ -127,7 +134,7 @@ Active and tested here is the Nginx configuration in [`nginx.conf`](../infra/ngi
 
 | | Before | After |
 |---|---|---|
-| Page loads answered | 300 of 300 at 702/s | 41 of 300 |
+| Page loads answered | 300 of 300 at 702/s | 40 of 300 |
 | Job list reads answered | 300 of 300 at 453/s | 118 of 300, then blocked for the rest of the minute |
 | Guessed job IDs that worked | 0 of 60 | 0 of 60 |
 | Noticed | no alert | `AbnormalRequestVolume` and `AuthorizationProbing` fired, see [security-alerts.png](evidence/security-alerts.png) |

@@ -1,0 +1,5 @@
+jobs: 100,succeeded: 100,failed: 0,attempts: 100
+first submit to last finish: 277 s,jobs per minute: 21.6
+queue wait median/p95/max: 85 / 192 / 203 s
+accounts that disagree with their ledger: 0
+API restarts after: 0

@@ -1,0 +1,19 @@
+restore rehearsal in the throwaway project edxso-fresh, 2026-12-29T19:08:11+05:30, steps from docs/DEPLOYMENT.md
+$ scripts/backup.sh
+backups/edxso-20261229-190811.dump: 2 jobs, 8 ledger entries, 0 mismatches (restore verified)
+live at backup:      3 users, 2 jobs, 8 ledger entries, 0 mismatches
+UPDATE 2
+simulated damage:    2 jobs overwritten
+$ steps 1 to 6
+ Container edxso-fresh-dispatcher-1 Stopped 
+CREATE DATABASE
+pg_restore exit 0
+mismatches: 0
+ALTER DATABASE
+ALTER DATABASE
+real	0m18.885s
+up exit 0
+after restore:       3 users, 2 jobs, 9 ledger entries, 0 mismatches, damaged: 0
+database rights:     edxso_damaged postgres=CTc/postgres edxso_api=c/postgres edxso_worker=c/postgres;edxso postgres=CTc/postgres edxso_api=c/postgres edxso_worker=c/postgres;
+{"ts": "2026-12-29T13:38:43.310+00:00", "level": "info", "service": "probe", "event": "probe_ok"}
+probe exit 0

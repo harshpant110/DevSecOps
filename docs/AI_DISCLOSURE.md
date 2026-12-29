@@ -12,7 +12,7 @@
 
 ## What was checked, and how
 
-Claims in these documents come from commands that were run, listed in [VERIFICATION.md](VERIFICATION.md). The findings F-01, F-06, F-07, F-08, F-09 and F-14 were mistakes in the AI's own first version, found by running it.
+Claims in these documents come from commands that were run, listed in [VERIFICATION.md](VERIFICATION.md). The findings F-01, F-06, F-07, F-08, F-09, F-13 and F-14 were mistakes in the AI's own first version, found by running it.
 
 ## What the owner has verified independently
 

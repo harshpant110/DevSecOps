@@ -105,7 +105,7 @@ The incident was replayed on the local stack: a frontend with `http://localhost:
 | | Incident | Replay |
 |---|---|---|
 | Detection | 2 h 20 min, by a customer | 2 min 27 s, by `UserJourneyBroken` |
-| Rollback | 40 min, by hand | 74 s, with one command |
+| Rollback | 40 min, by hand | 13 to 74 s, with one command |
 | Credits lost | 312 generations | none |
 | Same frontend through the normal build | | refused, see [bad-frontend-build-refused.txt](evidence/bad-frontend-build-refused.txt) |
 

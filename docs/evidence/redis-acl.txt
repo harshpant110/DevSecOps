@@ -1,0 +1,35 @@
+BEFORE, version ac6f741, 29 December 2026. Run inside the live containers with the credentials they hold.
+api        LLEN generate                               ALLOWED
+api        GET rl:login:nobody@example.test            ALLOWED
+api        CONFIG GET maxmemory                        ALLOWED
+api        ACL LIST                                    ALLOWED
+api        SCAN 0                                      ALLOWED
+api        INFO server                                 ALLOWED
+worker     LLEN generate                               ALLOWED
+worker     GET rl:login:nobody@example.test            ALLOWED
+worker     CONFIG GET maxmemory                        ALLOWED
+worker     ACL LIST                                    ALLOWED
+worker     SCAN 0                                      ALLOWED
+worker     INFO server                                 ALLOWED
+
+AFTER, version 783cb5c, same commands plus the ones each side needs.
+api        LLEN generate                               refused: no permission
+api        GET rl:login:nobody@example.test            refused: no permission
+api        CONFIG GET maxmemory                        refused: no permission
+api        ACL LIST                                    refused: no permission
+api        SCAN 0                                      refused: no permission
+api        INFO server                                 refused: no permission
+api        FLUSHALL                                    refused: no permission
+api        LPUSH generate forged                       refused: no permission
+api        SET rl:login:nobody@example.test 0          ALLOWED
+api        PING                                        ALLOWED
+worker     LLEN generate                               ALLOWED
+worker     GET rl:login:nobody@example.test            refused: no permission
+worker     CONFIG GET maxmemory                        refused: no permission
+worker     ACL LIST                                    refused: no permission
+worker     SCAN 0                                      refused: no permission
+worker     INFO server                                 refused: no permission
+worker     FLUSHALL                                    refused: no permission
+worker     LPUSH generate forged                       ALLOWED
+worker     SET rl:login:nobody@example.test 0          refused: no permission
+worker     PING                                        ALLOWED
