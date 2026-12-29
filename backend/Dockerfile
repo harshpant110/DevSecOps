@@ -1,4 +1,4 @@
-FROM python:3.14.11-alpine AS base
+FROM python:3.15.3-alpine AS base
 # Base images lag behind Alpine's security fixes.
 RUN apk upgrade --no-cache
 WORKDIR /srv
