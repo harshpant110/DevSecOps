@@ -1,4 +1,5 @@
 name: edxso
+# Images are tagged by version; :current is what runs. scripts/deploy.sh and rollback.sh move that tag.
 # EDXSO demo studio. See docs/ARCHITECTURE.md for the trust boundaries these networks implement.
 x-hardened: &hardened
   restart: unless-stopped
@@ -12,14 +13,14 @@ x-hardened: &hardened
 
 x-backend: &backend
   <<: *hardened
-  image: edxso-backend:${APP_VERSION:-dev}
+  image: edxso-backend:${APP_VERSION:-current}
   build: ./backend
 
 services:
   # ---------------------------------------------------------------- edge: the only public entry point
   edge:
     <<: *hardened
-    image: edxso-edge:${APP_VERSION:-dev}
+    image: edxso-edge:${APP_VERSION:-current}
     build:
       context: .
       dockerfile: infra/nginx/Dockerfile
@@ -36,7 +37,6 @@ services:
     networks: [app, data, metrics]
     environment:
       SERVICE: api
-      APP_VERSION: ${APP_VERSION:-dev}
       DATABASE_URL: postgresql://edxso_api:${API_DB_PASSWORD:?run scripts/init-env.sh}@postgres:5432/edxso
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
       COOKIE_SECURE: ${COOKIE_SECURE:-true}

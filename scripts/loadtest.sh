@@ -15,7 +15,8 @@ docker compose run --rm migrate python -m app.cli seed-loadtest 50
 {
   date -Is; uname -sr; lscpu | grep 'Model name'; echo "CPUs: $(nproc)"; free -h | sed -n 2p
   docker version --format 'Docker {{.Server.Version}}'
-  grep -E '^(GENERATION|WORKER_|API_REPLICAS|DB_POOL)' .env
+  # Exact names only: a looser pattern once copied WORKER_DB_PASSWORD into this file (finding F-07).
+  grep -E '^(GENERATION_MIN_SECONDS|GENERATION_MAX_SECONDS|WORKER_CONCURRENCY|WORKER_REPLICAS|API_REPLICAS|DB_POOL_SIZE)=' .env
   docker compose ps --format '{{.Service}} {{.Image}}' | sort | uniq -c
   echo "API restarts before: $(docker inspect -f '{{.RestartCount}}' $(docker compose ps -q api) | paste -sd+ | bc)"
 } > "$out-env.txt"

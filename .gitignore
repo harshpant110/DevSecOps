@@ -25,3 +25,6 @@ redis_data/
 *.pem
 *.key
 secrets/
+
+.deploy/
+backups/

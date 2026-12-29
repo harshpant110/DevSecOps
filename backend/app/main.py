@@ -373,7 +373,7 @@ def admin_grant(body: GrantRequest, request: Request, user: Admin):
 # ------------------------------------------------------------------ internal (never proxied by the edge)
 @app.get("/healthz")
 def healthz():
-    return {"ok": True, "version": config.VERSION}
+    return {"ok": True}
 
 
 @app.get("/readyz")

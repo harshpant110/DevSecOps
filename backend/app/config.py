@@ -8,7 +8,6 @@ def _int(name: str, default: int) -> int:
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 REDIS_URL = os.environ.get("REDIS_URL", "")
-VERSION = os.environ.get("APP_VERSION", "dev")
 
 JOB_COST = _int("JOB_COST", 10)
 MAX_ACTIVE_JOBS = _int("MAX_ACTIVE_JOBS", 5)

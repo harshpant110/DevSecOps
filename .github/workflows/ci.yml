@@ -1,0 +1,65 @@
+# Every job blocks a release. What each scan blocks on, and what it only warns about, is defined in scripts/scan.sh.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *" # daily: catches vulnerabilities published after the last commit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Backend tests on real PostgreSQL and Redis
+        run: scripts/test.sh
+      - name: Alert rules, including a replay of the incident
+        run: |
+          docker run --rm -v "$PWD/infra/prometheus:/p:ro" --entrypoint promtool prom/prometheus:v3.17.0 check config /p/prometheus.yml
+          docker run --rm -v "$PWD/infra/prometheus:/p:ro" --entrypoint promtool prom/prometheus:v3.17.0 test rules /p/alerts.test.yml
+
+  scans:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 } # secrets are searched in the whole history
+      - name: Build images (includes the frontend bundle check and nginx -t)
+        run: scripts/init-env.sh && docker compose build api edge
+      - name: Secrets, dependencies, Dockerfiles, images
+        run: scripts/scan.sh
+
+  end-to-end:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Start the whole stack
+        run: |
+          scripts/init-env.sh
+          GENERATION_MIN_SECONDS=1 GENERATION_MAX_SECONDS=3 docker compose up -d --build --wait --wait-timeout 300
+      - name: Synthetic user journey
+        run: docker compose run --rm --no-deps -T probe python -m app.probe --once
+      - name: Security tests
+        run: python3 scripts/security_test.py
+      - name: Logs
+        if: failure()
+        run: docker compose ps -a; docker compose logs --tail 80
+
+  release-gate: # the one required check to select in branch protection
+    if: always()
+    needs: [tests, scans, end-to-end]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ join(needs.*.result, ' ') }}" = "success success success"

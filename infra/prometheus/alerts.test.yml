@@ -1,0 +1,39 @@
+# promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 10s
+tests:
+  # Replay of the incident: a bad frontend goes live at minute 5. Sign-ups go on, no job is created.
+  - interval: 10s
+    input_series:
+      - { series: "edxso_probe_success", values: "1x30 0x60" }
+      - { series: "edxso_signups_total", values: "0+1x90" }
+      - { series: "edxso_jobs_created_total", values: "0+1x30 30x60" }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: UserJourneyBroken }
+      - eval_time: 8m # three minutes after the deployment, inside the five the assignment asks for
+        alertname: UserJourneyBroken
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: Visitors cannot log in and generate a video
+              action: "Run: docker compose logs --tail 20 probe. If a deployment just happened, run scripts/rollback.sh"
+      - eval_time: 10m10s
+        alertname: SignupsWithoutGenerations
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: People are signing up but nobody can create a job
+              action: Open the site, press Generate, and check the browser's network tab for the API address
+  # A normal quiet period fires nothing.
+  - interval: 10s
+    input_series:
+      - { series: "edxso_probe_success", values: "1x60" }
+      - { series: "edxso_signups_total", values: "5x60" }
+      - { series: "edxso_jobs_created_total", values: "9x60" }
+      - { series: "edxso_auth_failures_total", values: "0+0.1x60" }
+      - { series: 'edxso_edge_requests_total{route="api",status="200"}', values: "0+10x60" }
+    alert_rule_test:
+      - { eval_time: 9m, alertname: UserJourneyBroken }
+      - { eval_time: 9m, alertname: SignupsWithoutGenerations }
+      - { eval_time: 9m, alertname: LoginFailureSpike }
+      - { eval_time: 9m, alertname: ApiErrorRateHigh }

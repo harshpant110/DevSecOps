@@ -1,4 +1,6 @@
 FROM python:3.14.11-alpine AS base
+# Base images lag behind Alpine's security fixes.
+RUN apk upgrade --no-cache
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN adduser -D -u 10001 app && install -d -o app /media
