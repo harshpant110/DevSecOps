@@ -9,6 +9,9 @@ services:
     healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "edxso", "-h", "127.0.0.1"], interval: 1s, retries: 60 }
   redis:
     image: redis:8.12.2-alpine
+    command: ["sh", "/start.sh"]
+    environment: { REDIS_PASSWORD: throwaway, REDIS_API_PASSWORD: throwaway-api, REDIS_WORKER_PASSWORD: throwaway-worker }
+    volumes: ["./infra/redis/start.sh:/start.sh:ro"]
   tests:
     build: { context: ./backend, target: test }
     environment:
@@ -17,7 +20,9 @@ services:
       WORKER_DB_PASSWORD: throwaway-worker
       DATABASE_URL: postgresql://edxso_api:throwaway-api@postgres:5432/edxso
       WORKER_DATABASE_URL: postgresql://edxso_worker:throwaway-worker@postgres:5432/edxso
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://api:throwaway-api@redis:6379/0
+      WORKER_REDIS_URL: redis://worker:throwaway-worker@redis:6379/0
+      ADMIN_REDIS_URL: redis://:throwaway@redis:6379/0
       COOKIE_SECURE: "false"
       ALLOW_SIMULATED_FAILURES: "true"
       GENERATION_MIN_SECONDS: 0

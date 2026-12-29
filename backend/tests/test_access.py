@@ -1,9 +1,11 @@
 """Authentication, authorization, isolation and database least privilege."""
 import hashlib
+import os
 import uuid
 
 import psycopg
 import pytest
+import redis
 
 from app import cli
 from tests.conftest import PASSWORD, solve
@@ -160,3 +162,26 @@ def test_api_role_is_least_privilege(api_db, statement):
 def test_worker_role_is_least_privilege(worker_db, statement):
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         worker_db.execute(statement)
+
+
+ADMIN_COMMANDS = ["FLUSHALL", "CONFIG GET *", "ACL LIST", "ACL SETUSER api +@all", "KEYS *", "SCAN 0", "INFO", "SHUTDOWN NOSAVE",
+                  "MODULE LIST", "CLIENT LIST", "MONITOR", "SAVE", "REPLICAOF a 1", "PUBLISH a b"]
+
+
+@pytest.mark.parametrize("command", ADMIN_COMMANDS + [
+    "LPUSH generate forged", "DEL generate", "LLEN generate", "HGET unacked x", "GET other", "EVAL return(1) 0"])
+def test_redis_api_user_is_least_privilege(command):
+    with redis.Redis.from_url(os.environ["REDIS_URL"]) as r, pytest.raises(redis.exceptions.NoPermissionError):
+        r.execute_command(*command.split())
+
+
+@pytest.mark.parametrize("command", ADMIN_COMMANDS + [
+    "SET rl:login:a@example.test 0", "DEL rl:login:a@example.test", "GET pow:x", "SET pow:x 1"])
+def test_redis_worker_user_is_least_privilege(command):
+    with redis.Redis.from_url(os.environ["WORKER_REDIS_URL"]) as r, pytest.raises(redis.exceptions.NoPermissionError):
+        r.execute_command(*command.split())
+
+
+def test_redis_requires_a_login():
+    with redis.Redis(host="redis") as r, pytest.raises(redis.exceptions.AuthenticationError):
+        r.ping()

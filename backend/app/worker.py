@@ -20,6 +20,7 @@ celery.conf.update(
     worker_prefetch_multiplier=1,
     task_default_queue=config.QUEUE,
     broker_connection_retry_on_startup=True,
+    worker_enable_remote_control=False, # nobody uses it, and it would need more Redis permissions
     # Messages are acknowledged on start (the default). Recovery of a crashed attempt belongs to the
     # PostgreSQL lease alone, so there is one recovery path instead of two competing ones.
     task_acks_late=False,

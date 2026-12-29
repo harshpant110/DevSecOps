@@ -4,11 +4,12 @@ import uuid
 
 import psycopg
 import pytest
+import redis
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 
 from app import cli, worker
-from app.main import app, kv
+from app.main import app
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -19,7 +20,8 @@ def migrated():
 
 @pytest.fixture(autouse=True)
 def clean_redis():
-    kv.flushdb()
+    with redis.Redis.from_url(os.environ["ADMIN_REDIS_URL"]) as admin:
+        admin.flushdb()
 
 
 def connect(url_env: str) -> psycopg.Connection:
