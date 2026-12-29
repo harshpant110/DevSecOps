@@ -36,7 +36,7 @@ Everything below was run on 29 December 2026 on the owner's laptop, against the 
 | Database permissions, row level security, storage access | Verified. Supabase is not used, so its policies do not apply | [ARCHITECTURE.md](ARCHITECTURE.md#database) | [backend-tests.txt](evidence/backend-tests.txt) |
 | Cloudflare **or equivalent** edge layer | Verified for Nginx. **Blocked** for Cloudflare: no account or domain. Setup documented, not run | [`nginx.conf`](../infra/nginx/nginx.conf), [SECURITY.md](SECURITY.md#edge-protection) | before and after files |
 | Controlled scraping test with detection or mitigation | Verified | [`security_test.py`](../scripts/security_test.py) | [security-before.txt](evidence/security-before.txt), [security-after.txt](evidence/security-after.txt), [security-alerts.png](evidence/security-alerts.png) |
-| Findings register with retest | Verified: 15 findings, 10 fixed and retested, F-07 fixed except for the local Git history, 3 accepted, 1 open | [SECURITY.md](SECURITY.md#findings-register) | per finding |
+| Findings register with retest | Verified: 15 findings, 11 fixed and retested, 3 accepted, 1 open | [SECURITY.md](SECURITY.md#findings-register) | per finding |
 | **7.** Dependency, secret and image scans | Verified locally | [`scan.sh`](../scripts/scan.sh) | [scan-before.txt](evidence/scan-before.txt), [scan-after.txt](evidence/scan-after.txt) |
 | Checks in CI, blocking and warning defined | **Partly verified.** The workflow passes `actionlint` and its commands were run locally. It has never run on GitHub, because nothing was pushed | [`ci.yml`](../.github/workflows/ci.yml) | [fresh-clone.txt](evidence/fresh-clone.txt) |
 | Dependabot | **Partly verified.** Configured, starts after the first push | [`dependabot.yml`](../.github/dependabot.yml) | |
@@ -61,6 +61,21 @@ Everything below was run on 29 December 2026 on the owner's laptop, against the 
 | Network isolation checks (before the Redis change, networks unchanged since) | edge cannot reach the data stores, API and worker cannot reach the internet | [isolation.txt](evidence/isolation.txt) |
 | Fresh clone, CI's end-to-end steps | up in 34 s, journey ok, 30 of 30 security checks | [fresh-clone.txt](evidence/fresh-clone.txt) |
 
+### Commit names in the evidence
+
+The unpublished branch history was rebuilt once, to remove a leaked password (F-07) and to correct the author name. Files, messages and dates stayed the same, apart from the leaked line in two result files. Evidence recorded before that uses the old commit names:
+
+| In the evidence | Now |
+|---|---|
+| 98cbe65 | 7804273 |
+| 78e4642 | ef7947b |
+| 03e855d | 3697250 |
+| 4cb3c2f | 1d249ba |
+| ac6f741 | e3ba3f9 |
+| 783cb5c | 51d6b70 |
+
+751b3d9 in [fresh-clone.txt](evidence/fresh-clone.txt) was a test copy with the same files as 51d6b70.
+
 ## Known limitations
 
 - **No TLS** locally. Required, with `COOKIE_SECURE=true`, before any other use (F-12).
@@ -71,6 +86,5 @@ Everything below was run on 29 December 2026 on the owner's laptop, against the 
 - **One of each service.** PostgreSQL, Redis and the host are single points of failure, and a deployment interrupts service for some seconds.
 - **No email verification, password reset or second factor.**
 - **Browser use is not tested automatically.** It was driven with a script during development: success, failure with credits returned, and retry, see [app-finished.png](evidence/app-finished.png).
-- **The local Git history still contains one replaced password** (F-07). Do not push the branch before its history is cleaned.
 - **The live database was never restored from a backup.** The steps were rehearsed in a throwaway stack.
 - **Queue length can be too high** when jobs wait over 15 minutes, because their messages are published again. The copies do nothing.

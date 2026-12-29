@@ -1,4 +1,0 @@
-# Finding F-07: a randomly generated password of the local worker database role was copied into two result files.
-# The files were cleaned and the password was rotated; the old value no longer works. History was not rewritten.
-98cbe65d19bf302fa20d153858f7768cbd7cf7ee:loadtest/results/baseline-env.txt:generic-api-key:7
-98cbe65d19bf302fa20d153858f7768cbd7cf7ee:loadtest/results/fix1-login-env.txt:generic-api-key:7

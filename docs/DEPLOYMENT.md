@@ -53,7 +53,7 @@ There is a short interruption while the API and edge containers are replaced (on
 scripts/rollback.sh
 ```
 
-Starts the previous version from its kept image, API and edge first, and runs the same smoke test. Add a version to choose one: `scripts/rollback.sh 78e4642`. History is in `.deploy/history`.
+Starts the previous version from its kept image, API and edge first, and runs the same smoke test. Add a version to choose one: `scripts/rollback.sh <version>`. History is in `.deploy/history`.
 
 The database is not rolled back. Therefore a migration must work with the previous version too: first add, deploy the code that uses it, and remove the old column in a later release.
 
