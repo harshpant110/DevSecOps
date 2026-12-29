@@ -3,7 +3,8 @@ FROM python:3.14.11-alpine AS base
 RUN apk upgrade --no-cache
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-RUN adduser -D -u 10001 app && install -d -o app /media
+# Docker copies this folder into a new volume. It must be empty: two containers copying at once collide (first CI run).
+RUN adduser -D -u 10001 app && rm -rf /media && install -d -o app /media
 COPY requirements.txt .
 RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 COPY alembic.ini .

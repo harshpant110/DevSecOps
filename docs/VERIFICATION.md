@@ -38,8 +38,8 @@ Everything below was run on 29 December 2026 on the owner's laptop, against the 
 | Controlled scraping test with detection or mitigation | Verified | [`security_test.py`](../scripts/security_test.py) | [security-before.txt](evidence/security-before.txt), [security-after.txt](evidence/security-after.txt), [security-alerts.png](evidence/security-alerts.png) |
 | Findings register with retest | Verified: 15 findings, 11 fixed and retested, 3 accepted, 1 open | [SECURITY.md](SECURITY.md#findings-register) | per finding |
 | **7.** Dependency, secret and image scans | Verified locally | [`scan.sh`](../scripts/scan.sh) | [scan-before.txt](evidence/scan-before.txt), [scan-after.txt](evidence/scan-after.txt) |
-| Checks in CI, blocking and warning defined | **Partly verified.** The workflow passes `actionlint` and its commands were run locally. It has never run on GitHub, because nothing was pushed | [`ci.yml`](../.github/workflows/ci.yml) | [fresh-clone.txt](evidence/fresh-clone.txt) |
-| Dependabot | **Partly verified.** Configured, starts after the first push | [`dependabot.yml`](../.github/dependabot.yml) | |
+| Checks in CI, blocking and warning defined | **Partly verified.** In the [first run on GitHub](https://github.com/harshpant110/DevSecOps/actions/runs/52542973927), tests and scans passed and the end-to-end job failed: two containers collided while Docker filled the new media volume, so the release gate blocked. The same workflow passed on both Dependabot branches, so the collision is occasional. Its cause, unused folders from the base image, is removed. Current state: [Actions](https://github.com/harshpant110/DevSecOps/actions) | [`ci.yml`](../.github/workflows/ci.yml) | [fresh-clone.txt](evidence/fresh-clone.txt) |
+| Dependabot | Verified: runs on GitHub and opened its first two update requests | [`dependabot.yml`](../.github/dependabot.yml) | |
 | At least two security alerts | Verified: 4, all seen firing | [`alerts.yml`](../infra/prometheus/alerts.yml) | [security-alerts.png](evidence/security-alerts.png), [alert-notifications.jsonl](evidence/alert-notifications.jsonl) |
 | Incident response runbook | Verified (document) | [RUNBOOK.md](RUNBOOK.md) | Rollback, trace and rotation steps were used for real |
 | Trust-boundary diagram, visual assessment, before and after for two fixes | Verified | | [trust-boundaries.png](evidence/trust-boundaries.png), [security-assessment.png](evidence/security-assessment.png) |
@@ -80,7 +80,7 @@ The unpublished branch history was rebuilt once, to remove a leaked password (F-
 
 - **No TLS** locally. Required, with `COOKIE_SECURE=true`, before any other use (F-12).
 - **Cloudflare is not active.** The edge rules that were tested are Nginx's.
-- **CI has not run on GitHub**, and branch protection is not set. After the first push, make `release-gate` a required check and turn on Dependabot alerts.
+- **Branch protection is not set** on GitHub, so `release-gate` reports a failure but cannot stop a push to `main`. Dependabot security alerts are off. Both are repository settings.
 - **Alerts go to a log**, not to a person. A real channel needs its own credentials.
 - **Logs stay in Docker** (30 MB per service) and are lost with the container. A real deployment needs central storage.
 - **One of each service.** PostgreSQL, Redis and the host are single points of failure, and a deployment interrupts service for some seconds.
