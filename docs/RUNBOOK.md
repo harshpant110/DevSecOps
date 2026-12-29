@@ -39,7 +39,7 @@ Then run `scripts/backup.sh` and take dashboard screenshots. Container logs rota
 
 ### 4. Remediate
 
-Fix the cause in a branch, with a test that fails without the fix. CI must pass. Deploy with `scripts/deploy.sh`.
+Fix the cause, with a test that fails without the fix. CI must pass. Deploy with `scripts/deploy.sh`.
 
 ### 5. Recover
 

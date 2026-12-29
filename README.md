@@ -69,6 +69,7 @@ Measured on one laptop. Details and raw output are in the linked documents.
 | [Postmortem](docs/POSTMORTEM.md) | The fictional incident |
 | [Runbook](docs/RUNBOOK.md) | Incident response, alerts, credit reconciliation, secret rotation |
 | [Verification](docs/VERIFICATION.md) | Every requirement with its status and evidence, commands and results, known limitations |
+| [Contributing](CONTRIBUTING.md) | Engineering, security and commit rules |
 | [AI disclosure](docs/AI_DISCLOSURE.md) | What AI did and what was verified |
 
 ## Layout
