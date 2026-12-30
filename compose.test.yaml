@@ -3,7 +3,7 @@
 # COMPOSE_PROJECT_NAME is set in .env.
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     environment: { POSTGRES_DB: edxso, POSTGRES_PASSWORD: throwaway }
     tmpfs: [/var/lib/postgresql]
     healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "edxso", "-h", "127.0.0.1"], interval: 1s, retries: 60 }
